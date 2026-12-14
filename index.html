@@ -31,6 +31,10 @@
       cursor: grabbing;
     }
 
+    #globe-element.hovering-pin {
+      cursor: pointer;
+    }
+
     #globe-canvas {
       display: block;
     }
@@ -50,15 +54,16 @@
       globeRadiusRatio: 0.43,
       geoPrecision: 0.25,
       clipAngleDeg: 90,
-      initialLambda: -30,
-      initialPhi: -20,
+      initialLambda: -35,
+      initialPhi: -25,
       maxTiltDeg: 90,
       autoRotate: true,
-      autoRotateDegPerSec: 10,
+      autoRotateDegPerSec: 9,
       dragSensitivity: 0.32,
       inertiaDecay: 0.92,
       inertiaMinSpeed: 0.01,
       maxFrameDeltaSec: 0.05,
+      clickMaxMovePx: 6,
       atmosphereInnerRatio: 0.95,
       atmosphereOuterRatio: 1.11,
       atmosphereStartColor: 'rgba(126, 182, 232, 0.34)',
@@ -80,8 +85,32 @@
       shadingShadowColor: 'rgba(12, 28, 50, 0.16)',
       shadingEdgeColor: 'rgba(8, 18, 36, 0.4)',
       rimStrokeColor: 'rgba(255, 255, 255, 0.18)',
-      rimStrokeWidth: 1
+      rimStrokeWidth: 1,
+      pinHorizonMarginRad: 0.04,
+      pinBaseScale: 0.56,
+      pinHoverScale: 0.68,
+      pinFillColor: '#e85d10',
+      pinStrokeColor: '#260b02',
+      pinStrokeWidth: 3.4,
+      pinShadowColor: 'rgba(0, 0, 0, 0.4)',
+      pinShadowBlur: 5,
+      pinShadowOffsetY: 3,
+      pinOriginX: 20,
+      pinOriginY: 48.5,
+      pinHitHalfWidth: 18,
+      pinHitTopOffset: 46,
+      pinHitBottomOffset: 4,
+      linkTarget: '_blank'
     };
+
+    const DESTINATIONS = [
+      { id: 1, name: 'Holi - Mathura', lat: 27.4924, lng: 77.6737, url: '' },
+      { id: 2, name: 'Lunar New Year - Beijing', lat: 39.9042, lng: 116.4074, url: '' },
+      { id: 3, name: 'Oktoberfest - Munich', lat: 48.1351, lng: 11.5820, url: '' },
+      { id: 4, name: 'Rio Carnival - Rio de Janeiro', lat: -22.9068, lng: -43.1729, url: '' },
+      { id: 5, name: 'Venice Carnival - Venice', lat: 45.4408, lng: 12.3155, url: '' },
+      { id: 6, name: 'May 19 - Giresun', lat: 40.9128, lng: 38.3895, url: '' }
+    ];
 
     const container = document.getElementById('globe-element');
     const canvas = document.getElementById('globe-canvas');
@@ -98,8 +127,13 @@
       velocityLambda: 0,
       velocityPhi: 0,
       isDragging: false,
+      pointerDownX: 0,
+      pointerDownY: 0,
       lastPointerX: 0,
       lastPointerY: 0,
+      hasMovedBeyondClick: false,
+      hoveredPinId: null,
+      renderedPins: [],
       lastFrameTime: 0,
       landGeoJson: null
     };
@@ -232,6 +266,102 @@
       ctx.stroke();
     }
 
+    function drawPinShape(x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.translate(-CONFIG.pinOriginX, -CONFIG.pinOriginY);
+
+      ctx.shadowColor = CONFIG.pinShadowColor;
+      ctx.shadowBlur = CONFIG.pinShadowBlur;
+      ctx.shadowOffsetY = CONFIG.pinShadowOffsetY;
+
+      ctx.beginPath();
+      ctx.moveTo(20, 4);
+      ctx.bezierCurveTo(10.6, 4, 3, 11.6, 3, 21);
+      ctx.bezierCurveTo(3, 32.5, 16.5, 44.5, 20, 48.5);
+      ctx.bezierCurveTo(23.5, 44.5, 37, 32.5, 37, 21);
+      ctx.bezierCurveTo(37, 11.6, 29.4, 4, 20, 4);
+      ctx.closePath();
+
+      ctx.moveTo(29, 21);
+      ctx.arc(20, 21, 9, 0, Math.PI * 2, true);
+      ctx.closePath();
+
+      ctx.fillStyle = CONFIG.pinFillColor;
+      ctx.fill('evenodd');
+
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = CONFIG.pinStrokeWidth;
+      ctx.strokeStyle = CONFIG.pinStrokeColor;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPins() {
+      const viewCenter = [-state.lambda, -state.phi];
+      const maxVisibleRad = Math.PI / 2 - CONFIG.pinHorizonMarginRad;
+      const visible = [];
+
+      DESTINATIONS.forEach(dest => {
+        const angularDistance = d3.geoDistance([dest.lng, dest.lat], viewCenter);
+        if (angularDistance >= maxVisibleRad) {
+          return;
+        }
+        const projected = projection([dest.lng, dest.lat]);
+        if (!projected) {
+          return;
+        }
+        const isHovered = state.hoveredPinId === dest.id;
+        const scale = isHovered ? CONFIG.pinHoverScale : CONFIG.pinBaseScale;
+        visible.push({
+          dest,
+          x: projected[0],
+          y: projected[1],
+          scale
+        });
+      });
+
+      visible.sort((a, b) => a.y - b.y);
+      state.renderedPins = visible;
+
+      visible.forEach(pin => {
+        drawPinShape(pin.x, pin.y, pin.scale);
+      });
+    }
+
+    function findPinAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const pointerX = clientX - rect.left;
+      const pointerY = clientY - rect.top;
+
+      for (let i = state.renderedPins.length - 1; i >= 0; i--) {
+        const pin = state.renderedPins[i];
+        const halfWidth = CONFIG.pinHitHalfWidth * pin.scale;
+        const topEdge = pin.y - CONFIG.pinHitTopOffset * pin.scale;
+        const bottomEdge = pin.y + CONFIG.pinHitBottomOffset * pin.scale;
+
+        const withinX = pointerX >= pin.x - halfWidth && pointerX <= pin.x + halfWidth;
+        const withinY = pointerY >= topEdge && pointerY <= bottomEdge;
+        if (withinX && withinY) {
+          return pin.dest;
+        }
+      }
+
+      return null;
+    }
+
+    function handlePinClick(dest) {
+      if (dest.url) {
+        window.open(dest.url, CONFIG.linkTarget, 'noopener,noreferrer');
+      }
+    }
+
     function renderFrame() {
       ctx.clearRect(0, 0, state.width, state.height);
 
@@ -255,6 +385,7 @@
       ctx.restore();
 
       drawRim();
+      drawPins();
     }
 
     function animate(timestamp) {
@@ -271,7 +402,7 @@
           state.phi = clamp(state.phi + state.velocityPhi, -CONFIG.maxTiltDeg, CONFIG.maxTiltDeg);
           state.velocityLambda *= CONFIG.inertiaDecay;
           state.velocityPhi *= CONFIG.inertiaDecay;
-        } else if (CONFIG.autoRotate) {
+        } else if (CONFIG.autoRotate && state.hoveredPinId === null) {
           state.lambda = normalizeAngle(state.lambda + CONFIG.autoRotateDegPerSec * deltaSec);
         }
       }
@@ -282,8 +413,11 @@
 
     container.addEventListener('pointerdown', event => {
       state.isDragging = true;
+      state.pointerDownX = event.clientX;
+      state.pointerDownY = event.clientY;
       state.lastPointerX = event.clientX;
       state.lastPointerY = event.clientY;
+      state.hasMovedBeyondClick = false;
       state.velocityLambda = 0;
       state.velocityPhi = 0;
       container.classList.add('dragging');
@@ -292,7 +426,18 @@
 
     container.addEventListener('pointermove', event => {
       if (!state.isDragging) {
+        const hit = findPinAt(event.clientX, event.clientY);
+        state.hoveredPinId = hit ? hit.id : null;
+        container.classList.toggle('hovering-pin', Boolean(hit));
         return;
+      }
+
+      const totalMove = Math.hypot(
+        event.clientX - state.pointerDownX,
+        event.clientY - state.pointerDownY
+      );
+      if (totalMove > CONFIG.clickMaxMovePx) {
+        state.hasMovedBeyondClick = true;
       }
 
       const deltaX = event.clientX - state.lastPointerX;
@@ -318,10 +463,21 @@
       if (container.hasPointerCapture(event.pointerId)) {
         container.releasePointerCapture(event.pointerId);
       }
+
+      if (!state.hasMovedBeyondClick) {
+        const hit = findPinAt(event.clientX, event.clientY);
+        if (hit) {
+          handlePinClick(hit);
+        }
+      }
     }
 
     container.addEventListener('pointerup', stopDragging);
     container.addEventListener('pointercancel', stopDragging);
+    container.addEventListener('pointerleave', () => {
+      state.hoveredPinId = null;
+      container.classList.remove('hovering-pin');
+    });
 
     window.addEventListener('resize', resizeCanvas);
 
