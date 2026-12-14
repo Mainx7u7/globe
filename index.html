@@ -26,28 +26,6 @@
     #globe-element:active {
       cursor: grabbing;
     }
-
-    .map-pin {
-      width: 24px;
-      height: 31px;
-      transform: translateY(-42%);
-      cursor: pointer;
-      pointer-events: auto;
-      user-select: none;
-      transition: transform 0.2s ease, filter 0.2s ease;
-      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
-    }
-
-    .map-pin:hover {
-      transform: translateY(-48%) scale(1.16);
-      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
-    }
-
-    .map-pin-svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
   </style>
 </head>
 <body>
@@ -71,26 +49,14 @@
       showAtmosphere: true,
       atmosphereColor: '#5278b8',
       atmosphereAltitude: 0.06,
-      pinAltitude: 0.015,
-      pinFillColor: '#e85d10',
-      pinStrokeColor: '#260b02',
-      pinStrokeWidth: 3.4,
+      autoRotate: true,
       autoRotateSpeed: 0.4,
+      enableZoom: false,
+      enablePan: false,
       initialLat: 20,
       initialLng: 30,
-      initialAltitude: 2.05,
-      focusAltitude: 1.75,
-      focusDurationMs: 700
+      initialAltitude: 2.05
     };
-
-    const DESTINATIONS = [
-      { id: 1, name: 'Holi - Mathura', lat: 27.4924, lng: 77.6737 },
-      { id: 2, name: 'Lunar New Year - Beijing', lat: 39.9042, lng: 116.4074 },
-      { id: 3, name: 'Oktoberfest - Munich', lat: 48.1351, lng: 11.5820 },
-      { id: 4, name: 'Rio Carnival - Rio de Janeiro', lat: -22.9068, lng: -43.1729 },
-      { id: 5, name: 'Venice Carnival - Venice', lat: 45.4408, lng: 12.3155 },
-      { id: 6, name: 'May 19 - Samsun', lat: 41.2867, lng: 36.3300 }
-    ];
 
     function createOceanTexture() {
       const canvas = document.createElement('canvas');
@@ -106,47 +72,6 @@
       return canvas.toDataURL('image/png');
     }
 
-    function createPinElement(destination, globeInstance) {
-      const pin = document.createElement('div');
-      pin.className = 'map-pin';
-      pin.setAttribute('role', 'button');
-      pin.setAttribute('aria-label', destination.name);
-
-      pin.innerHTML = `
-        <svg class="map-pin-svg" viewBox="0 0 40 52" xmlns="http://www.w3.org/2000/svg">
-          <path
-            fill-rule="evenodd"
-            fill="${CONFIG.pinFillColor}"
-            stroke="${CONFIG.pinStrokeColor}"
-            stroke-width="${CONFIG.pinStrokeWidth}"
-            stroke-linejoin="round"
-            d="M20 4 C10.6 4 3 11.6 3 21 C3 32.5 16.5 44.5 20 48.5 C23.5 44.5 37 32.5 37 21 C37 11.6 29.4 4 20 4 Z M20 12 A9 9 0 1 0 20 30 A9 9 0 1 0 20 12 Z"
-          />
-        </svg>
-      `;
-
-      pin.addEventListener('mouseenter', () => {
-        globeInstance.controls().autoRotate = false;
-      });
-
-      pin.addEventListener('mouseleave', () => {
-        globeInstance.controls().autoRotate = true;
-      });
-
-      pin.addEventListener('click', () => {
-        globeInstance.pointOfView(
-          {
-            lat: destination.lat,
-            lng: destination.lng,
-            altitude: CONFIG.focusAltitude
-          },
-          CONFIG.focusDurationMs
-        );
-      });
-
-      return pin;
-    }
-
     const container = document.getElementById('globe-element');
 
     const globe = Globe()(container)
@@ -160,17 +85,12 @@
       .polygonCapColor(() => CONFIG.landColor)
       .polygonSideColor(() => CONFIG.landSideColor)
       .polygonStrokeColor(() => CONFIG.landStrokeColor)
-      .polygonAltitude(CONFIG.landAltitude)
-      .htmlElementsData(DESTINATIONS)
-      .htmlLat('lat')
-      .htmlLng('lng')
-      .htmlAltitude(CONFIG.pinAltitude)
-      .htmlElement(d => createPinElement(d, globe));
+      .polygonAltitude(CONFIG.landAltitude);
 
-    globe.controls().autoRotate = true;
+    globe.controls().autoRotate = CONFIG.autoRotate;
     globe.controls().autoRotateSpeed = CONFIG.autoRotateSpeed;
-    globe.controls().enableZoom = false;
-    globe.controls().enablePan = false;
+    globe.controls().enableZoom = CONFIG.enableZoom;
+    globe.controls().enablePan = CONFIG.enablePan;
     globe.pointOfView({
       lat: CONFIG.initialLat,
       lng: CONFIG.initialLng,
