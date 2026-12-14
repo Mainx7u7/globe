@@ -31,40 +31,31 @@
 <body>
   <div id="globe-element"></div>
 
-  <script src="https://unpkg.com/globe.gl"></script>
+  <script src="https://unpkg.com/d3@7"></script>
   <script src="https://unpkg.com/topojson-client@3"></script>
+  <script src="https://unpkg.com/globe.gl"></script>
   <script>
     const CONFIG = {
-      worldLandUrl: 'https://unpkg.com/world-atlas@2/land-50m.json',
-      bumpTextureUrl: 'https://unpkg.com/three-globe/example/img/earth-topology.png',
+      worldLandUrl: 'https://unpkg.com/world-atlas@2/land-110m.json',
       canvasBackground: 'rgba(0,0,0,0)',
       textureWidth: 2048,
       textureHeight: 1024,
-      lngOffset: 180,
-      lngSpan: 360,
-      latMax: 90,
-      latSpan: 180,
       oceanStops: [
-        { offset: 0.0, color: '#335d82' },
-        { offset: 0.22, color: '#21507a' },
-        { offset: 0.5, color: '#276494' },
-        { offset: 0.78, color: '#21507a' },
-        { offset: 1.0, color: '#335d82' }
+        { offset: 0.0, color: '#3b6d9c' },
+        { offset: 0.5, color: '#2f5f8f' },
+        { offset: 1.0, color: '#3b6d9c' }
       ],
       landStops: [
-        { offset: 0.0, color: '#cfd3d6' },
-        { offset: 0.25, color: '#b4b2ab' },
-        { offset: 0.5, color: '#aba79e' },
-        { offset: 0.75, color: '#b4b2ab' },
-        { offset: 1.0, color: '#d4d8dc' }
+        { offset: 0.0, color: '#cfd4da' },
+        { offset: 0.5, color: '#bcc2c9' },
+        { offset: 1.0, color: '#cfd4da' }
       ],
-      coastalWaterColor: 'rgba(92, 168, 206, 0.55)',
-      coastalGlowBlur: 7,
+      southPoleCapPx: 2,
       showAtmosphere: true,
-      atmosphereColor: '#7eb4e6',
-      atmosphereAltitude: 0.11,
-      bumpScale: 6,
-      materialShininess: 10,
+      atmosphereColor: '#7eb2e0',
+      atmosphereAltitude: 0.08,
+      materialShininess: 0,
+      materialSpecularHex: 0x000000,
       autoRotate: true,
       autoRotateSpeed: 0.4,
       enableZoom: false,
@@ -82,53 +73,6 @@
       return gradient;
     }
 
-    function drawPolygonRings(ctx, rings, width, height) {
-      ctx.beginPath();
-      rings.forEach(ring => {
-        ring.forEach((coord, index) => {
-          const x = ((coord[0] + CONFIG.lngOffset) / CONFIG.lngSpan) * width;
-          const y = ((CONFIG.latMax - coord[1]) / CONFIG.latSpan) * height;
-          if (index === 0) {
-            ctx.moveTo(x, y);
-          } else {
-            ctx.lineTo(x, y);
-          }
-        });
-        ctx.closePath();
-      });
-      ctx.fill('evenodd');
-    }
-
-    function drawGeoJson(ctx, geoJson, width, height) {
-      if (!geoJson) {
-        return;
-      }
-
-      if (geoJson.type === 'FeatureCollection') {
-        geoJson.features.forEach(feature => drawGeoJson(ctx, feature, width, height));
-        return;
-      }
-
-      if (geoJson.type === 'Feature') {
-        drawGeoJson(ctx, geoJson.geometry, width, height);
-        return;
-      }
-
-      if (geoJson.type === 'GeometryCollection') {
-        geoJson.geometries.forEach(geometry => drawGeoJson(ctx, geometry, width, height));
-        return;
-      }
-
-      if (geoJson.type === 'Polygon') {
-        drawPolygonRings(ctx, geoJson.coordinates, width, height);
-        return;
-      }
-
-      if (geoJson.type === 'MultiPolygon') {
-        geoJson.coordinates.forEach(polygon => drawPolygonRings(ctx, polygon, width, height));
-      }
-    }
-
     function buildGlobeTexture(landGeoJson) {
       const canvas = document.createElement('canvas');
       canvas.width = CONFIG.textureWidth;
@@ -139,12 +83,20 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       if (landGeoJson) {
-        ctx.save();
+        const projection = d3.geoEquirectangular()
+          .scale(canvas.width / (2 * Math.PI))
+          .translate([canvas.width / 2, canvas.height / 2]);
+
+        const pathGenerator = d3.geoPath(projection, ctx);
+
+        ctx.beginPath();
+        pathGenerator(landGeoJson);
         ctx.fillStyle = createVerticalGradient(ctx, canvas.height, CONFIG.landStops);
-        ctx.shadowColor = CONFIG.coastalWaterColor;
-        ctx.shadowBlur = CONFIG.coastalGlowBlur;
-        drawGeoJson(ctx, landGeoJson, canvas.width, canvas.height);
-        ctx.restore();
+        ctx.fill();
+
+        const southPoleColor = CONFIG.landStops[CONFIG.landStops.length - 1].color;
+        ctx.fillStyle = southPoleColor;
+        ctx.fillRect(0, canvas.height - CONFIG.southPoleCapPx, canvas.width, CONFIG.southPoleCapPx);
       }
 
       return canvas.toDataURL('image/png');
@@ -157,14 +109,15 @@
       .height(container.clientHeight)
       .backgroundColor(CONFIG.canvasBackground)
       .globeImageUrl(buildGlobeTexture(null))
-      .bumpImageUrl(CONFIG.bumpTextureUrl)
       .showAtmosphere(CONFIG.showAtmosphere)
       .atmosphereColor(CONFIG.atmosphereColor)
       .atmosphereAltitude(CONFIG.atmosphereAltitude);
 
     const material = globe.globeMaterial();
-    material.bumpScale = CONFIG.bumpScale;
     material.shininess = CONFIG.materialShininess;
+    if (material.specular) {
+      material.specular.setHex(CONFIG.materialSpecularHex);
+    }
 
     globe.controls().autoRotate = CONFIG.autoRotate;
     globe.controls().autoRotateSpeed = CONFIG.autoRotateSpeed;
