@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { overflow: hidden; background: #090d16; color: #f8fafc; }
+    #globe-container { width: 100vw; height: 100vh; }
+
+    #nav-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(8px);
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      z-index: 10;
+    }
+
+    .nav-btn {
+      background: transparent;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: 0.2s;
+    }
+
+    .nav-btn:hover, .nav-btn.active {
+      background: #38bdf8;
+      color: #090d16;
+      border-color: #38bdf8;
+      font-weight: 600;
+    }
+
+    #info-panel {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      width: 320px;
+      max-width: calc(100vw - 48px);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 20px;
+      transform: translateX(120%);
+      transition: transform 0.35s ease;
+      z-index: 20;
+    }
+
+    #info-panel.open { transform: translateX(0); }
+
+    #panel-close {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    #panel-title { font-size: 20px; margin-bottom: 6px; color: #38bdf8; }
+    #panel-subtitle { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+    #panel-body { font-size: 14px; line-height: 1.55; color: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div id="globe-container"></div>
+  <div id="nav-bar"></div>
+
+  <aside id="info-panel">
+    <button id="panel-close" aria-label="Kapat">&times;</button>
+    <h2 id="panel-title"></h2>
+    <p id="panel-subtitle"></p>
+    <p id="panel-body"></p>
+  </aside>
+
+  <script src="https://unpkg.com/globe.gl"></script>
+  <script>
+    const CONFIG = {
+      globeTextureUrl: 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg',
+      bumpTextureUrl: 'https://unpkg.com/three-globe/example/img/earth-topology.png',
+      backgroundColor: '#090d16',
+      autoRotateSpeed: 0.45,
+      defaultAltitude: 2.3,
+      focusAltitude: 1.4,
+      transitionDurationMs: 1000,
+      markerColor: '#38bdf8',
+      labelColor: '#ffffff'
+    };
+
+    const LOCATIONS = [
+      { id: 1, name: 'İstanbul', subtitle: 'Türkiye', lat: 41.0082, lng: 28.9784, description: '1. konum açıklaması buraya gelecek.' },
+      { id: 2, name: 'Tokyo', subtitle: 'Japonya', lat: 35.6762, lng: 139.6503, description: '2. konum açıklaması buraya gelecek.' },
+      { id: 3, name: 'New York', subtitle: 'ABD', lat: 40.7128, lng: -74.0060, description: '3. konum açıklaması buraya gelecek.' },
+      { id: 4, name: 'Londra', subtitle: 'Birleşik Krallık', lat: 51.5072, lng: -0.1276, description: '4. konum açıklaması buraya gelecek.' },
+      { id: 5, name: 'Kahire', subtitle: 'Mısır', lat: 30.0444, lng: 31.2357, description: '5. konum açıklaması buraya gelecek.' },
+      { id: 6, name: 'Sidney', subtitle: 'Avustralya', lat: -33.8688, lng: 151.2093, description: '6. konum açıklaması buraya gelecek.' }
+    ];
+
+    const container = document.getElementById('globe-container');
+    const navBar = document.getElementById('nav-bar');
+    const panel = document.getElementById('info-panel');
+    const panelTitle = document.getElementById('panel-title');
+    const panelSubtitle = document.getElementById('panel-subtitle');
+    const panelBody = document.getElementById('panel-body');
+    const closeBtn = document.getElementById('panel-close');
+
+    const globe = Globe()(container)
+      .globeImageUrl(CONFIG.globeTextureUrl)
+      .bumpImageUrl(CONFIG.bumpTextureUrl)
+      .backgroundColor(CONFIG.backgroundColor)
+      .pointsData(LOCATIONS)
+      .pointLat('lat')
+      .pointLng('lng')
+      .pointColor(() => CONFIG.markerColor)
+      .pointAltitude(0.05)
+      .pointRadius(0.5)
+      .onPointClick(focusLocation)
+      .labelsData(LOCATIONS)
+      .labelLat('lat')
+      .labelLng('lng')
+      .labelText('name')
+      .labelSize(1.5)
+      .labelDotRadius(0.45)
+      .labelColor(() => CONFIG.labelColor)
+      .labelResolution(2)
+      .onLabelClick(focusLocation);
+
+    globe.controls().autoRotate = true;
+    globe.controls().autoRotateSpeed = CONFIG.autoRotateSpeed;
+    globe.pointOfView({ altitude: CONFIG.defaultAltitude });
+
+    function focusLocation(loc) {
+      globe.controls().autoRotate = false;
+      globe.pointOfView(
+        { lat: loc.lat, lng: loc.lng, altitude: CONFIG.focusAltitude },
+        CONFIG.transitionDurationMs
+      );
+      panelTitle.textContent = loc.name;
+      panelSubtitle.textContent = loc.subtitle;
+      panelBody.textContent = loc.description;
+      panel.classList.add('open');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.id) === loc.id);
+      });
+    }
+
+    function resetView() {
+      panel.classList.remove('open');
+      globe.controls().autoRotate = true;
+      globe.pointOfView({ altitude: CONFIG.defaultAltitude }, CONFIG.transitionDurationMs);
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+    }
+
+    LOCATIONS.forEach(loc => {
+      const btn = document.createElement('button');
+      btn.className = 'nav-btn';
+      btn.dataset.id = loc.id;
+      btn.textContent = loc.name;
+      btn.addEventListener('click', () => focusLocation(loc));
+      navBar.appendChild(btn);
+    });
+
+    closeBtn.addEventListener('click', resetView);
+
+    window.addEventListener('resize', () => {
+      globe.width(window.innerWidth).height(window.innerHeight);
+    });
+  </script>
+</body>
+</html>
