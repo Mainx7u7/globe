@@ -26,16 +26,19 @@
       width: 100%;
       height: 100%;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.28s ease;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
     }
 
     .view.active {
       opacity: 1;
+      visibility: visible;
       pointer-events: auto;
     }
 
     #globe-view {
+      z-index: 1;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -43,6 +46,7 @@
     }
 
     #globe-element {
+      position: relative;
       width: 100%;
       height: 100%;
       display: flex;
@@ -56,12 +60,85 @@
       cursor: grabbing;
     }
 
-    #globe-element.hovering-pin {
-      cursor: pointer;
-    }
-
     #globe-canvas {
       display: block;
+    }
+
+    #pin-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .pin-btn {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 26px;
+      height: 34px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #e85d10;
+      cursor: pointer;
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .pin-btn.visible {
+      display: flex;
+    }
+
+    .pin-btn.completed {
+      color: #f59e0b;
+    }
+
+    .pin-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transform-origin: 50% 93%;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.42));
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .pin-btn:hover .pin-svg,
+    .pin-btn:focus-visible .pin-svg {
+      transform: scale(1.24);
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
+    }
+
+    .pin-pulse {
+      position: absolute;
+      left: 50%;
+      top: 93%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #f59e0b;
+      transform: translate(-50%, -50%) scale(0.5);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .pin-btn.completed .pin-pulse {
+      animation: pinPulse 1.6s ease-out infinite;
+    }
+
+    @keyframes pinPulse {
+      0% {
+        transform: translate(-50%, -50%) scale(0.45);
+        opacity: 0.95;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(2.4);
+        opacity: 0;
+      }
     }
 
     #finale-pill {
@@ -96,6 +173,7 @@
 
     #detail-view,
     #final-view {
+      z-index: 20;
       background: #f6f4ef;
       overflow-y: auto;
       padding: 28px 20px;
@@ -451,14 +529,15 @@
   <section id="globe-view" class="view active">
     <div id="globe-element">
       <canvas id="globe-canvas"></canvas>
+      <div id="pin-layer"></div>
     </div>
-    <button id="finale-pill">All 6 Illuminated • Open Final Screen</button>
+    <button id="finale-pill" type="button">All 6 Illuminated • Open Final Screen</button>
   </section>
 
   <section id="detail-view" class="view">
     <div class="page-shell">
       <div class="top-bar">
-        <button id="top-back-btn" class="back-btn">&larr; Back to Map</button>
+        <button id="top-back-btn" class="back-btn" type="button">&larr; Back to Map</button>
         <span id="detail-progress" class="progress-pill">0 / 6 Completed</span>
       </div>
 
@@ -490,7 +569,7 @@
       </article>
 
       <div class="bottom-actions">
-        <button id="bottom-action-btn" class="primary-btn">Return to World Map</button>
+        <button id="bottom-action-btn" class="primary-btn" type="button">Return to World Map</button>
       </div>
     </div>
   </section>
@@ -502,8 +581,8 @@
       <p>Although celebrations differ across countries and traditions, they all bring people together in meaningful and joyful ways. Every destination on your globe is now illuminated.</p>
       <div id="final-list" class="final-list"></div>
       <div class="final-actions">
-        <button id="final-back-btn" class="primary-btn accent">Return to Illuminated Globe</button>
-        <button id="final-restart-btn" class="back-btn">Restart Expedition</button>
+        <button id="final-back-btn" class="primary-btn accent" type="button">Return to Illuminated Globe</button>
+        <button id="final-restart-btn" class="back-btn" type="button">Restart Expedition</button>
       </div>
     </div>
   </section>
@@ -526,7 +605,6 @@
       inertiaDecay: 0.92,
       inertiaMinSpeed: 0.01,
       maxFrameDeltaSec: 0.05,
-      clickMaxMovePx: 6,
       atmosphereInnerRatio: 0.95,
       atmosphereOuterRatio: 1.11,
       atmosphereStartColor: 'rgba(126, 182, 232, 0.34)',
@@ -553,25 +631,11 @@
       rimStrokeColor: 'rgba(255, 255, 255, 0.18)',
       rimStrokeWidth: 1,
       pinHorizonMarginRad: 0.04,
-      pinBaseScale: 0.56,
-      pinHoverScale: 0.68,
-      pinFillColor: '#e85d10',
-      pinCompletedFillColor: '#f59e0b',
       pinStrokeColor: '#260b02',
       pinStrokeWidth: 3.4,
-      pinShadowColor: 'rgba(0, 0, 0, 0.4)',
-      pinShadowBlur: 5,
-      pinShadowOffsetY: 3,
-      pinOriginX: 20,
-      pinOriginY: 48.5,
-      pinHitHalfWidth: 18,
-      pinHitTopOffset: 46,
-      pinHitBottomOffset: 4,
-      pulseCycleMs: 1600,
-      pulseMinRadius: 4,
-      pulseMaxRadius: 18,
-      pulseStrokeRgb: '245, 158, 11',
-      pulseLineWidth: 2
+      pinAnchorXPercent: -50,
+      pinAnchorYPercent: -93,
+      pinZBase: 10
     };
 
     const DESTINATIONS = [
@@ -720,6 +784,7 @@
     const finalView = document.getElementById('final-view');
     const container = document.getElementById('globe-element');
     const canvas = document.getElementById('globe-canvas');
+    const pinLayer = document.getElementById('pin-layer');
     const ctx = canvas.getContext('2d');
     const finalePill = document.getElementById('finale-pill');
 
@@ -743,6 +808,7 @@
     const finalRestartBtn = document.getElementById('final-restart-btn');
 
     const completedIds = new Set();
+    const pinButtons = new Map();
 
     const state = {
       activeView: 'globe',
@@ -757,13 +823,9 @@
       velocityLambda: 0,
       velocityPhi: 0,
       isDragging: false,
-      pointerDownX: 0,
-      pointerDownY: 0,
       lastPointerX: 0,
       lastPointerY: 0,
-      hasMovedBeyondClick: false,
       hoveredPinId: null,
-      renderedPins: [],
       lastFrameTime: 0,
       landGeoJson: null
     };
@@ -786,6 +848,77 @@
       return completedIds.size === DESTINATIONS.length;
     }
 
+    function createPinButtons() {
+      DESTINATIONS.forEach(dest => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pin-btn';
+        btn.setAttribute('aria-label', `${dest.festival} - ${dest.city}`);
+        btn.innerHTML = `
+          <span class="pin-pulse"></span>
+          <svg class="pin-svg" viewBox="0 0 40 52" xmlns="http://www.w3.org/2000/svg">
+            <path
+              fill-rule="evenodd"
+              fill="currentColor"
+              stroke="${CONFIG.pinStrokeColor}"
+              stroke-width="${CONFIG.pinStrokeWidth}"
+              stroke-linejoin="round"
+              d="M20 4 C10.6 4 3 11.6 3 21 C3 32.5 16.5 44.5 20 48.5 C23.5 44.5 37 32.5 37 21 C37 11.6 29.4 4 20 4 Z M20 12 A9 9 0 1 0 20 30 A9 9 0 1 0 20 12 Z"
+            />
+          </svg>
+        `;
+
+        btn.addEventListener('pointerdown', event => {
+          event.stopPropagation();
+        });
+
+        btn.addEventListener('mouseenter', () => {
+          state.hoveredPinId = dest.id;
+        });
+
+        btn.addEventListener('mouseleave', () => {
+          if (state.hoveredPinId === dest.id) {
+            state.hoveredPinId = null;
+          }
+        });
+
+        btn.addEventListener('click', event => {
+          event.stopPropagation();
+          openDestinationPage(dest);
+        });
+
+        pinLayer.appendChild(btn);
+        pinButtons.set(dest.id, btn);
+      });
+    }
+
+    function updatePinPositions() {
+      const viewCenter = [-state.lambda, -state.phi];
+      const maxVisibleRad = Math.PI / 2 - CONFIG.pinHorizonMarginRad;
+
+      DESTINATIONS.forEach(dest => {
+        const btn = pinButtons.get(dest.id);
+        const angularDistance = d3.geoDistance([dest.lng, dest.lat], viewCenter);
+        const isDone = completedIds.has(dest.id);
+        btn.classList.toggle('completed', isDone);
+
+        if (angularDistance >= maxVisibleRad) {
+          btn.classList.remove('visible');
+          return;
+        }
+
+        const projected = projection([dest.lng, dest.lat]);
+        if (!projected) {
+          btn.classList.remove('visible');
+          return;
+        }
+
+        btn.classList.add('visible');
+        btn.style.transform = `translate3d(${projected[0]}px, ${projected[1]}px, 0) translate(${CONFIG.pinAnchorXPercent}%, ${CONFIG.pinAnchorYPercent}%)`;
+        btn.style.zIndex = String(CONFIG.pinZBase + Math.round(projected[1]));
+      });
+    }
+
     function showView(viewName) {
       state.activeView = viewName;
       globeView.classList.toggle('active', viewName === 'globe');
@@ -794,7 +927,6 @@
 
       if (viewName === 'globe') {
         state.hoveredPinId = null;
-        container.classList.remove('hovering-pin');
         finalePill.classList.toggle('visible', isAllCompleted());
         resizeCanvas();
       }
@@ -924,113 +1056,6 @@
       ctx.stroke();
     }
 
-    function drawCompletedPulse(x, y, timestamp) {
-      const phase = (timestamp % CONFIG.pulseCycleMs) / CONFIG.pulseCycleMs;
-      const pulseRadius = CONFIG.pulseMinRadius + phase * (CONFIG.pulseMaxRadius - CONFIG.pulseMinRadius);
-      const pulseAlpha = 1 - phase;
-
-      ctx.beginPath();
-      ctx.arc(x, y, pulseRadius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(${CONFIG.pulseStrokeRgb}, ${pulseAlpha})`;
-      ctx.lineWidth = CONFIG.pulseLineWidth;
-      ctx.stroke();
-    }
-
-    function drawPinShape(x, y, scale, fillColor) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
-      ctx.translate(-CONFIG.pinOriginX, -CONFIG.pinOriginY);
-
-      ctx.shadowColor = CONFIG.pinShadowColor;
-      ctx.shadowBlur = CONFIG.pinShadowBlur;
-      ctx.shadowOffsetY = CONFIG.pinShadowOffsetY;
-
-      ctx.beginPath();
-      ctx.moveTo(20, 4);
-      ctx.bezierCurveTo(10.6, 4, 3, 11.6, 3, 21);
-      ctx.bezierCurveTo(3, 32.5, 16.5, 44.5, 20, 48.5);
-      ctx.bezierCurveTo(23.5, 44.5, 37, 32.5, 37, 21);
-      ctx.bezierCurveTo(37, 11.6, 29.4, 4, 20, 4);
-      ctx.closePath();
-
-      ctx.moveTo(29, 21);
-      ctx.arc(20, 21, 9, 0, Math.PI * 2, true);
-      ctx.closePath();
-
-      ctx.fillStyle = fillColor;
-      ctx.fill('evenodd');
-
-      ctx.shadowColor = 'transparent';
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = CONFIG.pinStrokeWidth;
-      ctx.strokeStyle = CONFIG.pinStrokeColor;
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    function drawPins(timestamp) {
-      const viewCenter = [-state.lambda, -state.phi];
-      const maxVisibleRad = Math.PI / 2 - CONFIG.pinHorizonMarginRad;
-      const visible = [];
-
-      DESTINATIONS.forEach(dest => {
-        const angularDistance = d3.geoDistance([dest.lng, dest.lat], viewCenter);
-        if (angularDistance >= maxVisibleRad) {
-          return;
-        }
-        const projected = projection([dest.lng, dest.lat]);
-        if (!projected) {
-          return;
-        }
-        const isHovered = state.hoveredPinId === dest.id;
-        const scale = isHovered ? CONFIG.pinHoverScale : CONFIG.pinBaseScale;
-        visible.push({
-          dest,
-          x: projected[0],
-          y: projected[1],
-          scale
-        });
-      });
-
-      visible.sort((a, b) => a.y - b.y);
-      state.renderedPins = visible;
-
-      visible.forEach(pin => {
-        const isDone = completedIds.has(pin.dest.id);
-        if (isDone) {
-          drawCompletedPulse(pin.x, pin.y, timestamp);
-        }
-        const fillColor = isDone ? CONFIG.pinCompletedFillColor : CONFIG.pinFillColor;
-        drawPinShape(pin.x, pin.y, pin.scale, fillColor);
-      });
-    }
-
-    function findPinAt(clientX, clientY) {
-      const rect = canvas.getBoundingClientRect();
-      const pointerX = clientX - rect.left;
-      const pointerY = clientY - rect.top;
-
-      for (let i = state.renderedPins.length - 1; i >= 0; i--) {
-        const pin = state.renderedPins[i];
-        const halfWidth = CONFIG.pinHitHalfWidth * pin.scale;
-        const topEdge = pin.y - CONFIG.pinHitTopOffset * pin.scale;
-        const bottomEdge = pin.y + CONFIG.pinHitBottomOffset * pin.scale;
-
-        const withinX = pointerX >= pin.x - halfWidth && pointerX <= pin.x + halfWidth;
-        const withinY = pointerY >= topEdge && pointerY <= bottomEdge;
-        if (withinX && withinY) {
-          return pin.dest;
-        }
-      }
-
-      return null;
-    }
-
     function updateDetailActionState() {
       const allDone = isAllCompleted();
       detailProgress.textContent = `${completedIds.size} / ${DESTINATIONS.length} Completed`;
@@ -1093,6 +1118,7 @@
 
       dest.challenge.options.forEach((optionText, index) => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'option-btn';
         btn.textContent = optionText;
         if (isDone) {
@@ -1128,7 +1154,7 @@
       showView('globe');
     }
 
-    function renderFrame(timestamp) {
+    function renderFrame() {
       ctx.clearRect(0, 0, state.width, state.height);
 
       if (state.radius <= 0) {
@@ -1151,7 +1177,7 @@
       ctx.restore();
 
       drawRim();
-      drawPins(timestamp);
+      updatePinPositions();
     }
 
     function animate(timestamp) {
@@ -1173,7 +1199,7 @@
             state.lambda = normalizeAngle(state.lambda + CONFIG.autoRotateDegPerSec * deltaSec);
           }
         }
-        renderFrame(timestamp);
+        renderFrame();
       }
 
       requestAnimationFrame(animate);
@@ -1184,11 +1210,8 @@
         return;
       }
       state.isDragging = true;
-      state.pointerDownX = event.clientX;
-      state.pointerDownY = event.clientY;
       state.lastPointerX = event.clientX;
       state.lastPointerY = event.clientY;
-      state.hasMovedBeyondClick = false;
       state.velocityLambda = 0;
       state.velocityPhi = 0;
       container.classList.add('dragging');
@@ -1196,23 +1219,8 @@
     });
 
     container.addEventListener('pointermove', event => {
-      if (state.activeView !== 'globe') {
+      if (!state.isDragging || state.activeView !== 'globe') {
         return;
-      }
-
-      if (!state.isDragging) {
-        const hit = findPinAt(event.clientX, event.clientY);
-        state.hoveredPinId = hit ? hit.id : null;
-        container.classList.toggle('hovering-pin', Boolean(hit));
-        return;
-      }
-
-      const totalMove = Math.hypot(
-        event.clientX - state.pointerDownX,
-        event.clientY - state.pointerDownY
-      );
-      if (totalMove > CONFIG.clickMaxMovePx) {
-        state.hasMovedBeyondClick = true;
       }
 
       const deltaX = event.clientX - state.lastPointerX;
@@ -1238,21 +1246,10 @@
       if (container.hasPointerCapture(event.pointerId)) {
         container.releasePointerCapture(event.pointerId);
       }
-
-      if (!state.hasMovedBeyondClick) {
-        const hit = findPinAt(event.clientX, event.clientY);
-        if (hit) {
-          openDestinationPage(hit);
-        }
-      }
     }
 
     container.addEventListener('pointerup', stopDragging);
     container.addEventListener('pointercancel', stopDragging);
-    container.addEventListener('pointerleave', () => {
-      state.hoveredPinId = null;
-      container.classList.remove('hovering-pin');
-    });
 
     topBackBtn.addEventListener('click', () => showView('globe'));
     bottomActionBtn.addEventListener('click', () => {
@@ -1274,6 +1271,7 @@
 
     window.addEventListener('resize', resizeCanvas);
 
+    createPinButtons();
     resizeCanvas();
 
     fetch(CONFIG.worldLandUrl)
