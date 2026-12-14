@@ -20,174 +20,320 @@
     #globe-element {
       width: 100%;
       height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
       cursor: grab;
     }
 
-    #globe-element:active {
+    #globe-element.dragging {
       cursor: grabbing;
+    }
+
+    #globe-canvas {
+      display: block;
     }
   </style>
 </head>
 <body>
-  <div id="globe-element"></div>
+  <div id="globe-element">
+    <canvas id="globe-canvas"></canvas>
+  </div>
 
   <script src="https://unpkg.com/d3@7"></script>
   <script src="https://unpkg.com/topojson-client@3"></script>
-  <script src="https://unpkg.com/globe.gl"></script>
   <script>
     const CONFIG = {
       worldLandUrl: 'https://unpkg.com/world-atlas@2/land-110m.json',
-      canvasBackground: 'rgba(0,0,0,0)',
-      textureWidth: 4096,
-      textureHeight: 2048,
-      oceanStops: [
-        { offset: 0.0, color: '#4579a8' },
-        { offset: 0.5, color: '#366796' },
-        { offset: 1.0, color: '#4579a8' }
-      ],
-      landStops: [
-        { offset: 0.0, color: '#dde2e7' },
-        { offset: 0.5, color: '#cfd5dc' },
-        { offset: 1.0, color: '#dde2e7' }
-      ],
-      coastStrokeColor: 'rgba(34, 62, 92, 0.25)',
-      coastStrokeWidth: 1.5,
-      southPoleCapPx: 4,
-      showAtmosphere: true,
-      atmosphereColor: '#87bbe8',
-      atmosphereAltitude: 0.07,
-      materialShininess: 0,
-      materialSpecularHex: 0x000000,
+      maxDpr: 2,
+      globeRadiusRatio: 0.43,
+      geoPrecision: 0.25,
+      clipAngleDeg: 90,
+      initialLambda: -30,
+      initialPhi: -20,
+      maxTiltDeg: 90,
       autoRotate: true,
-      autoRotateSpeed: 0.4,
-      enableZoom: false,
-      enablePan: false,
-      initialLat: 20,
-      initialLng: 30,
-      initialAltitude: 2.05
+      autoRotateDegPerSec: 10,
+      dragSensitivity: 0.32,
+      inertiaDecay: 0.92,
+      inertiaMinSpeed: 0.01,
+      maxFrameDeltaSec: 0.05,
+      atmosphereInnerRatio: 0.95,
+      atmosphereOuterRatio: 1.11,
+      atmosphereStartColor: 'rgba(126, 182, 232, 0.34)',
+      atmosphereEndColor: 'rgba(126, 182, 232, 0)',
+      lightOffsetRatioX: -0.3,
+      lightOffsetRatioY: -0.3,
+      oceanGradientInnerRatio: 0.06,
+      oceanGradientOuterRatio: 1.28,
+      oceanColorLight: '#5a90c2',
+      oceanColorMid: '#3f73a6',
+      oceanColorDeep: '#2a537d',
+      landFillColor: '#d3d8de',
+      coastStrokeColor: 'rgba(32, 58, 86, 0.28)',
+      coastStrokeWidth: 0.9,
+      shadingInnerRatio: 0.14,
+      shadingOuterRatio: 1.12,
+      shadingHighlightColor: 'rgba(255, 255, 255, 0.15)',
+      shadingMidColor: 'rgba(255, 255, 255, 0)',
+      shadingShadowColor: 'rgba(12, 28, 50, 0.16)',
+      shadingEdgeColor: 'rgba(8, 18, 36, 0.4)',
+      rimStrokeColor: 'rgba(255, 255, 255, 0.18)',
+      rimStrokeWidth: 1
     };
 
-    function createVerticalGradient(ctx, height, stops) {
-      const gradient = ctx.createLinearGradient(0, 0, 0, height);
-      stops.forEach(stop => {
-        gradient.addColorStop(stop.offset, stop.color);
-      });
-      return gradient;
+    const container = document.getElementById('globe-element');
+    const canvas = document.getElementById('globe-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const state = {
+      width: 0,
+      height: 0,
+      centerX: 0,
+      centerY: 0,
+      radius: 0,
+      lambda: CONFIG.initialLambda,
+      phi: CONFIG.initialPhi,
+      velocityLambda: 0,
+      velocityPhi: 0,
+      isDragging: false,
+      lastPointerX: 0,
+      lastPointerY: 0,
+      lastFrameTime: 0,
+      landGeoJson: null
+    };
+
+    const projection = d3.geoOrthographic()
+      .clipAngle(CONFIG.clipAngleDeg)
+      .precision(CONFIG.geoPrecision);
+
+    const pathGenerator = d3.geoPath(projection, ctx);
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
     }
 
-    function buildGlobeTexture(landGeoJson) {
-      const canvas = document.createElement('canvas');
-      canvas.width = CONFIG.textureWidth;
-      canvas.height = CONFIG.textureHeight;
-      const ctx = canvas.getContext('2d');
+    function normalizeAngle(deg) {
+      return ((deg + 180) % 360 + 360) % 360 - 180;
+    }
 
-      ctx.fillStyle = createVerticalGradient(ctx, canvas.height, CONFIG.oceanStops);
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.maxDpr);
+      state.width = container.clientWidth;
+      state.height = container.clientHeight;
+      state.centerX = state.width / 2;
+      state.centerY = state.height / 2;
+      state.radius = Math.min(state.width, state.height) * CONFIG.globeRadiusRatio;
 
-      if (landGeoJson) {
-        const projection = d3.geoEquirectangular()
-          .scale(canvas.width / (2 * Math.PI))
-          .translate([canvas.width / 2, canvas.height / 2]);
+      canvas.width = Math.round(state.width * dpr);
+      canvas.height = Math.round(state.height * dpr);
+      canvas.style.width = `${state.width}px`;
+      canvas.style.height = `${state.height}px`;
 
-        const pathGenerator = d3.geoPath(projection, ctx);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        ctx.beginPath();
-        pathGenerator(landGeoJson);
-        ctx.fillStyle = createVerticalGradient(ctx, canvas.height, CONFIG.landStops);
-        ctx.fill();
+      projection
+        .scale(state.radius)
+        .translate([state.centerX, state.centerY]);
+    }
 
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.lineWidth = CONFIG.coastStrokeWidth;
-        ctx.strokeStyle = CONFIG.coastStrokeColor;
-        ctx.stroke();
+    function drawAtmosphere() {
+      const glow = ctx.createRadialGradient(
+        state.centerX,
+        state.centerY,
+        state.radius * CONFIG.atmosphereInnerRatio,
+        state.centerX,
+        state.centerY,
+        state.radius * CONFIG.atmosphereOuterRatio
+      );
+      glow.addColorStop(0, CONFIG.atmosphereStartColor);
+      glow.addColorStop(1, CONFIG.atmosphereEndColor);
 
-        const southPoleColor = CONFIG.landStops[CONFIG.landStops.length - 1].color;
-        ctx.fillStyle = southPoleColor;
-        ctx.fillRect(0, canvas.height - CONFIG.southPoleCapPx, canvas.width, CONFIG.southPoleCapPx);
+      ctx.beginPath();
+      ctx.arc(state.centerX, state.centerY, state.radius * CONFIG.atmosphereOuterRatio, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+    }
+
+    function drawOcean() {
+      const lightX = state.centerX + state.radius * CONFIG.lightOffsetRatioX;
+      const lightY = state.centerY + state.radius * CONFIG.lightOffsetRatioY;
+
+      const oceanGradient = ctx.createRadialGradient(
+        lightX,
+        lightY,
+        state.radius * CONFIG.oceanGradientInnerRatio,
+        state.centerX,
+        state.centerY,
+        state.radius * CONFIG.oceanGradientOuterRatio
+      );
+      oceanGradient.addColorStop(0, CONFIG.oceanColorLight);
+      oceanGradient.addColorStop(0.55, CONFIG.oceanColorMid);
+      oceanGradient.addColorStop(1, CONFIG.oceanColorDeep);
+
+      ctx.fillStyle = oceanGradient;
+      ctx.fillRect(
+        state.centerX - state.radius,
+        state.centerY - state.radius,
+        state.radius * 2,
+        state.radius * 2
+      );
+    }
+
+    function drawLand() {
+      if (!state.landGeoJson) {
+        return;
       }
 
-      return canvas.toDataURL('image/png');
+      ctx.beginPath();
+      pathGenerator(state.landGeoJson);
+      ctx.fillStyle = CONFIG.landFillColor;
+      ctx.fill();
+
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = CONFIG.coastStrokeWidth;
+      ctx.strokeStyle = CONFIG.coastStrokeColor;
+      ctx.stroke();
     }
 
-    function applySphericalMappingShader(material) {
-      material.onBeforeCompile = shader => {
-        shader.vertexShader = shader.vertexShader
-          .replace(
-            '#include <common>',
-            '#include <common>\nvarying vec3 vSphereObjPos;'
-          )
-          .replace(
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\nvSphereObjPos = position;'
-          );
+    function drawSphereShading() {
+      const lightX = state.centerX + state.radius * CONFIG.lightOffsetRatioX;
+      const lightY = state.centerY + state.radius * CONFIG.lightOffsetRatioY;
 
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            '#include <common>',
-            '#include <common>\nvarying vec3 vSphereObjPos;'
-          )
-          .replace(
-            '#include <map_fragment>',
-            `
-            #ifdef USE_MAP
-              vec3 nPos = normalize(vSphereObjPos);
-              float phi = atan(nPos.z, -nPos.x);
-              float uSphere = fract(phi / 6.28318530718 + 1.0);
-              float theta = acos(clamp(nPos.y, -1.0, 1.0));
-              float vSphere = 1.0 - (theta / 3.14159265359);
-              vec2 sphereUv = vec2(uSphere, vSphere);
-              vec2 duvDx = dFdx(sphereUv);
-              vec2 duvDy = dFdy(sphereUv);
-              duvDx.x -= floor(duvDx.x + 0.5);
-              duvDy.x -= floor(duvDy.x + 0.5);
-              vec4 sampledDiffuseColor = textureGrad(map, sphereUv, duvDx, duvDy);
-              diffuseColor *= sampledDiffuseColor;
-            #endif
-            `
-          );
-      };
-      material.needsUpdate = true;
+      const shading = ctx.createRadialGradient(
+        lightX,
+        lightY,
+        state.radius * CONFIG.shadingInnerRatio,
+        state.centerX,
+        state.centerY,
+        state.radius * CONFIG.shadingOuterRatio
+      );
+      shading.addColorStop(0, CONFIG.shadingHighlightColor);
+      shading.addColorStop(0.45, CONFIG.shadingMidColor);
+      shading.addColorStop(0.78, CONFIG.shadingShadowColor);
+      shading.addColorStop(1, CONFIG.shadingEdgeColor);
+
+      ctx.fillStyle = shading;
+      ctx.fillRect(
+        state.centerX - state.radius,
+        state.centerY - state.radius,
+        state.radius * 2,
+        state.radius * 2
+      );
     }
 
-    const container = document.getElementById('globe-element');
-
-    const globe = Globe()(container)
-      .width(container.clientWidth)
-      .height(container.clientHeight)
-      .backgroundColor(CONFIG.canvasBackground)
-      .globeImageUrl(buildGlobeTexture(null))
-      .showAtmosphere(CONFIG.showAtmosphere)
-      .atmosphereColor(CONFIG.atmosphereColor)
-      .atmosphereAltitude(CONFIG.atmosphereAltitude);
-
-    const material = globe.globeMaterial();
-    material.shininess = CONFIG.materialShininess;
-    if (material.specular) {
-      material.specular.setHex(CONFIG.materialSpecularHex);
+    function drawRim() {
+      ctx.beginPath();
+      ctx.arc(state.centerX, state.centerY, state.radius - CONFIG.rimStrokeWidth * 0.5, 0, Math.PI * 2);
+      ctx.strokeStyle = CONFIG.rimStrokeColor;
+      ctx.lineWidth = CONFIG.rimStrokeWidth;
+      ctx.stroke();
     }
-    applySphericalMappingShader(material);
 
-    globe.controls().autoRotate = CONFIG.autoRotate;
-    globe.controls().autoRotateSpeed = CONFIG.autoRotateSpeed;
-    globe.controls().enableZoom = CONFIG.enableZoom;
-    globe.controls().enablePan = CONFIG.enablePan;
-    globe.pointOfView({
-      lat: CONFIG.initialLat,
-      lng: CONFIG.initialLng,
-      altitude: CONFIG.initialAltitude
+    function renderFrame() {
+      ctx.clearRect(0, 0, state.width, state.height);
+
+      if (state.radius <= 0) {
+        return;
+      }
+
+      projection.rotate([state.lambda, state.phi, 0]);
+
+      drawAtmosphere();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(state.centerX, state.centerY, state.radius, 0, Math.PI * 2);
+      ctx.clip();
+
+      drawOcean();
+      drawLand();
+      drawSphereShading();
+
+      ctx.restore();
+
+      drawRim();
+    }
+
+    function animate(timestamp) {
+      if (!state.lastFrameTime) {
+        state.lastFrameTime = timestamp;
+      }
+
+      const deltaSec = Math.min((timestamp - state.lastFrameTime) / 1000, CONFIG.maxFrameDeltaSec);
+      state.lastFrameTime = timestamp;
+
+      if (!state.isDragging) {
+        if (Math.abs(state.velocityLambda) > CONFIG.inertiaMinSpeed || Math.abs(state.velocityPhi) > CONFIG.inertiaMinSpeed) {
+          state.lambda = normalizeAngle(state.lambda + state.velocityLambda);
+          state.phi = clamp(state.phi + state.velocityPhi, -CONFIG.maxTiltDeg, CONFIG.maxTiltDeg);
+          state.velocityLambda *= CONFIG.inertiaDecay;
+          state.velocityPhi *= CONFIG.inertiaDecay;
+        } else if (CONFIG.autoRotate) {
+          state.lambda = normalizeAngle(state.lambda + CONFIG.autoRotateDegPerSec * deltaSec);
+        }
+      }
+
+      renderFrame();
+      requestAnimationFrame(animate);
+    }
+
+    container.addEventListener('pointerdown', event => {
+      state.isDragging = true;
+      state.lastPointerX = event.clientX;
+      state.lastPointerY = event.clientY;
+      state.velocityLambda = 0;
+      state.velocityPhi = 0;
+      container.classList.add('dragging');
+      container.setPointerCapture(event.pointerId);
     });
+
+    container.addEventListener('pointermove', event => {
+      if (!state.isDragging) {
+        return;
+      }
+
+      const deltaX = event.clientX - state.lastPointerX;
+      const deltaY = event.clientY - state.lastPointerY;
+      state.lastPointerX = event.clientX;
+      state.lastPointerY = event.clientY;
+
+      const stepLambda = deltaX * CONFIG.dragSensitivity;
+      const stepPhi = -deltaY * CONFIG.dragSensitivity;
+
+      state.lambda = normalizeAngle(state.lambda + stepLambda);
+      state.phi = clamp(state.phi + stepPhi, -CONFIG.maxTiltDeg, CONFIG.maxTiltDeg);
+      state.velocityLambda = stepLambda;
+      state.velocityPhi = stepPhi;
+    });
+
+    function stopDragging(event) {
+      if (!state.isDragging) {
+        return;
+      }
+      state.isDragging = false;
+      container.classList.remove('dragging');
+      if (container.hasPointerCapture(event.pointerId)) {
+        container.releasePointerCapture(event.pointerId);
+      }
+    }
+
+    container.addEventListener('pointerup', stopDragging);
+    container.addEventListener('pointercancel', stopDragging);
+
+    window.addEventListener('resize', resizeCanvas);
+
+    resizeCanvas();
 
     fetch(CONFIG.worldLandUrl)
       .then(response => response.json())
       .then(worldData => {
-        const landGeoJson = topojson.feature(worldData, worldData.objects.land);
-        globe.globeImageUrl(buildGlobeTexture(landGeoJson));
+        state.landGeoJson = topojson.feature(worldData, worldData.objects.land);
       });
 
-    window.addEventListener('resize', () => {
-      globe.width(container.clientWidth).height(container.clientHeight);
-    });
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
