@@ -38,22 +38,24 @@
     const CONFIG = {
       worldLandUrl: 'https://unpkg.com/world-atlas@2/land-110m.json',
       canvasBackground: 'rgba(0,0,0,0)',
-      textureWidth: 2048,
-      textureHeight: 1024,
+      textureWidth: 4096,
+      textureHeight: 2048,
       oceanStops: [
-        { offset: 0.0, color: '#3b6d9c' },
-        { offset: 0.5, color: '#2f5f8f' },
-        { offset: 1.0, color: '#3b6d9c' }
+        { offset: 0.0, color: '#4579a8' },
+        { offset: 0.5, color: '#366796' },
+        { offset: 1.0, color: '#4579a8' }
       ],
       landStops: [
-        { offset: 0.0, color: '#cfd4da' },
-        { offset: 0.5, color: '#bcc2c9' },
-        { offset: 1.0, color: '#cfd4da' }
+        { offset: 0.0, color: '#dde2e7' },
+        { offset: 0.5, color: '#cfd5dc' },
+        { offset: 1.0, color: '#dde2e7' }
       ],
-      southPoleCapPx: 2,
+      coastStrokeColor: 'rgba(34, 62, 92, 0.25)',
+      coastStrokeWidth: 1.5,
+      southPoleCapPx: 4,
       showAtmosphere: true,
-      atmosphereColor: '#7eb2e0',
-      atmosphereAltitude: 0.08,
+      atmosphereColor: '#87bbe8',
+      atmosphereAltitude: 0.07,
       materialShininess: 0,
       materialSpecularHex: 0x000000,
       autoRotate: true,
@@ -94,12 +96,58 @@
         ctx.fillStyle = createVerticalGradient(ctx, canvas.height, CONFIG.landStops);
         ctx.fill();
 
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = CONFIG.coastStrokeWidth;
+        ctx.strokeStyle = CONFIG.coastStrokeColor;
+        ctx.stroke();
+
         const southPoleColor = CONFIG.landStops[CONFIG.landStops.length - 1].color;
         ctx.fillStyle = southPoleColor;
         ctx.fillRect(0, canvas.height - CONFIG.southPoleCapPx, canvas.width, CONFIG.southPoleCapPx);
       }
 
       return canvas.toDataURL('image/png');
+    }
+
+    function applySphericalMappingShader(material) {
+      material.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nvarying vec3 vSphereObjPos;'
+          )
+          .replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nvSphereObjPos = position;'
+          );
+
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            '#include <common>\nvarying vec3 vSphereObjPos;'
+          )
+          .replace(
+            '#include <map_fragment>',
+            `
+            #ifdef USE_MAP
+              vec3 nPos = normalize(vSphereObjPos);
+              float phi = atan(nPos.z, -nPos.x);
+              float uSphere = fract(phi / 6.28318530718 + 1.0);
+              float theta = acos(clamp(nPos.y, -1.0, 1.0));
+              float vSphere = 1.0 - (theta / 3.14159265359);
+              vec2 sphereUv = vec2(uSphere, vSphere);
+              vec2 duvDx = dFdx(sphereUv);
+              vec2 duvDy = dFdy(sphereUv);
+              duvDx.x -= floor(duvDx.x + 0.5);
+              duvDy.x -= floor(duvDy.x + 0.5);
+              vec4 sampledDiffuseColor = textureGrad(map, sphereUv, duvDx, duvDy);
+              diffuseColor *= sampledDiffuseColor;
+            #endif
+            `
+          );
+      };
+      material.needsUpdate = true;
     }
 
     const container = document.getElementById('globe-element');
@@ -118,6 +166,7 @@
     if (material.specular) {
       material.specular.setHex(CONFIG.materialSpecularHex);
     }
+    applySphericalMappingShader(material);
 
     globe.controls().autoRotate = CONFIG.autoRotate;
     globe.controls().autoRotateSpeed = CONFIG.autoRotateSpeed;
