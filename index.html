@@ -3,17 +3,42 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Celebration Expedition</title>
   <style>
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
+      background: transparent;
+      color: #1e293b;
+    }
+
+    .view {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .view.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #globe-view {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       background: transparent;
     }
 
@@ -38,12 +63,450 @@
     #globe-canvas {
       display: block;
     }
+
+    #finale-pill {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 999px;
+      background: #e85d10;
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(232, 93, 16, 0.38);
+      transition: transform 0.2s ease, background 0.2s ease;
+      z-index: 10;
+    }
+
+    #finale-pill.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #finale-pill:hover {
+      background: #cf4e08;
+      transform: translateX(-50%) translateY(-2px);
+    }
+
+    #detail-view,
+    #final-view {
+      background: #f6f4ef;
+      overflow-y: auto;
+      padding: 28px 20px;
+    }
+
+    .page-shell {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .back-btn:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    .progress-pill {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .hero-card,
+    .content-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 24px 26px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .code-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #fff1e8;
+      color: #c2410c;
+    }
+
+    .status-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .status-tag.pending {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+
+    .status-tag.completed {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    #detail-title {
+      font-size: 28px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+
+    #detail-location {
+      font-size: 14px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 14px;
+    }
+
+    #detail-summary {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #334155;
+    }
+
+    .section-heading {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+
+    #detail-traditions {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #detail-traditions li {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #334155;
+      padding-left: 18px;
+      position: relative;
+    }
+
+    #detail-traditions li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #e85d10;
+    }
+
+    #challenge-question {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    #challenge-options {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 14.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: #e85d10;
+      background: #fff7f2;
+    }
+
+    .option-btn.correct {
+      border-color: #16a34a;
+      background: #dcfce7;
+      color: #14532d;
+      font-weight: 700;
+    }
+
+    .option-btn.wrong {
+      border-color: #dc2626;
+      background: #fee2e2;
+      color: #7f1d1d;
+    }
+
+    #challenge-feedback {
+      margin-top: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      min-height: 20px;
+      color: #b91c1c;
+    }
+
+    #challenge-feedback.success {
+      color: #15803d;
+    }
+
+    #fact-card {
+      display: none;
+      background: linear-gradient(135deg, #fffbeb, #fff1e6);
+      border: 1.5px solid #f59e0b;
+      border-radius: 20px;
+      padding: 20px 24px;
+    }
+
+    #fact-card.revealed {
+      display: block;
+      animation: fadeUp 0.3s ease;
+    }
+
+    .fact-heading {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #b45309;
+      margin-bottom: 8px;
+    }
+
+    #fact-text {
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: #1e293b;
+    }
+
+    .bottom-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-bottom: 12px;
+    }
+
+    .primary-btn {
+      padding: 11px 20px;
+      border-radius: 12px;
+      border: none;
+      background: #1e3a5f;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .primary-btn:hover {
+      background: #152c4a;
+    }
+
+    .primary-btn.accent {
+      background: #e85d10;
+    }
+
+    .primary-btn.accent:hover {
+      background: #cf4e08;
+    }
+
+    #final-view {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .final-card {
+      max-width: 640px;
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid #f59e0b;
+      border-radius: 26px;
+      padding: 36px 30px;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
+    }
+
+    .final-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #b45309;
+      margin-bottom: 16px;
+    }
+
+    .final-card h1 {
+      font-size: 28px;
+      line-height: 1.25;
+      color: #0f172a;
+      margin-bottom: 14px;
+    }
+
+    .final-card p {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #475569;
+      margin-bottom: 22px;
+    }
+
+    .final-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 26px;
+    }
+
+    .final-chip {
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #1e293b;
+    }
+
+    .final-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
   </style>
 </head>
 <body>
-  <div id="globe-element">
-    <canvas id="globe-canvas"></canvas>
-  </div>
+  <section id="globe-view" class="view active">
+    <div id="globe-element">
+      <canvas id="globe-canvas"></canvas>
+    </div>
+    <button id="finale-pill">All 6 Illuminated • Open Final Screen</button>
+  </section>
+
+  <section id="detail-view" class="view">
+    <div class="page-shell">
+      <div class="top-bar">
+        <button id="top-back-btn" class="back-btn">&larr; Back to Map</button>
+        <span id="detail-progress" class="progress-pill">0 / 6 Completed</span>
+      </div>
+
+      <article class="hero-card">
+        <div class="meta-row">
+          <span id="detail-code" class="code-tag"></span>
+          <span id="detail-status" class="status-tag pending"></span>
+        </div>
+        <h1 id="detail-title"></h1>
+        <p id="detail-location"></p>
+        <p id="detail-summary"></p>
+      </article>
+
+      <article class="content-card">
+        <h2 class="section-heading">Key Traditions</h2>
+        <ul id="detail-traditions"></ul>
+      </article>
+
+      <article class="content-card">
+        <h2 class="section-heading">Destination Challenge</h2>
+        <p id="challenge-question"></p>
+        <div id="challenge-options"></div>
+        <p id="challenge-feedback"></p>
+      </article>
+
+      <article id="fact-card">
+        <h2 class="fact-heading">Hidden Cultural Fact Unlocked</h2>
+        <p id="fact-text"></p>
+      </article>
+
+      <div class="bottom-actions">
+        <button id="bottom-action-btn" class="primary-btn">Return to World Map</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="final-view" class="view">
+    <div class="final-card">
+      <span class="final-tag">Expedition Complete • 6 / 6 Illuminated</span>
+      <h1>Six Celebrations. Six Cultures. One Connected World.</h1>
+      <p>Although celebrations differ across countries and traditions, they all bring people together in meaningful and joyful ways. Every destination on your globe is now illuminated.</p>
+      <div id="final-list" class="final-list"></div>
+      <div class="final-actions">
+        <button id="final-back-btn" class="primary-btn accent">Return to Illuminated Globe</button>
+        <button id="final-restart-btn" class="back-btn">Restart Expedition</button>
+      </div>
+    </div>
+  </section>
 
   <script src="https://unpkg.com/d3@7"></script>
   <script src="https://unpkg.com/topojson-client@3"></script>
@@ -68,6 +531,8 @@
       atmosphereOuterRatio: 1.11,
       atmosphereStartColor: 'rgba(126, 182, 232, 0.34)',
       atmosphereEndColor: 'rgba(126, 182, 232, 0)',
+      litAtmosphereStartColor: 'rgba(251, 191, 36, 0.42)',
+      litAtmosphereEndColor: 'rgba(251, 191, 36, 0)',
       lightOffsetRatioX: -0.3,
       lightOffsetRatioY: -0.3,
       oceanGradientInnerRatio: 0.06,
@@ -76,6 +541,7 @@
       oceanColorMid: '#3f73a6',
       oceanColorDeep: '#2a537d',
       landFillColor: '#d3d8de',
+      litLandFillColor: '#e9dfd0',
       coastStrokeColor: 'rgba(32, 58, 86, 0.28)',
       coastStrokeWidth: 0.9,
       shadingInnerRatio: 0.14,
@@ -90,6 +556,7 @@
       pinBaseScale: 0.56,
       pinHoverScale: 0.68,
       pinFillColor: '#e85d10',
+      pinCompletedFillColor: '#f59e0b',
       pinStrokeColor: '#260b02',
       pinStrokeWidth: 3.4,
       pinShadowColor: 'rgba(0, 0, 0, 0.4)',
@@ -100,23 +567,186 @@
       pinHitHalfWidth: 18,
       pinHitTopOffset: 46,
       pinHitBottomOffset: 4,
-      linkTarget: '_blank'
+      pulseCycleMs: 1600,
+      pulseMinRadius: 4,
+      pulseMaxRadius: 18,
+      pulseStrokeRgb: '245, 158, 11',
+      pulseLineWidth: 2
     };
 
     const DESTINATIONS = [
-      { id: 1, name: 'Holi - Mathura', lat: 27.4924, lng: 77.6737, url: '' },
-      { id: 2, name: 'Lunar New Year - Beijing', lat: 39.9042, lng: 116.4074, url: '' },
-      { id: 3, name: 'Oktoberfest - Munich', lat: 48.1351, lng: 11.5820, url: '' },
-      { id: 4, name: 'Rio Carnival - Rio de Janeiro', lat: -22.9068, lng: -43.1729, url: '' },
-      { id: 5, name: 'Venice Carnival - Venice', lat: 45.4408, lng: 12.3155, url: '' },
-      { id: 6, name: 'May 19 - Giresun', lat: 40.9128, lng: 38.3895, url: '' }
+      {
+        id: 1,
+        code: '01',
+        emoji: '🎨',
+        festival: 'Holi',
+        city: 'Mathura',
+        country: 'India',
+        regionLabel: 'Mathura, India',
+        lat: 27.4924,
+        lng: 77.6737,
+        summary: 'Known worldwide as the Festival of Colors, Holi welcomes the arrival of spring and celebrates the triumph of good over evil. Streets in Mathura and across India fill with vibrant colored powders called gulal, lively folk music, and joyful community gatherings.',
+        traditions: [
+          'Lighting symbolic bonfires (Holika Dahan) on the evening before the main festival.',
+          'Throwing bright colored powders and water with family, friends, and neighbors.',
+          'Sharing festive sweets such as gujiya and spiced milk drinks like thandai.'
+        ],
+        challenge: {
+          question: 'Which season does Holi traditionally welcome in India?',
+          options: ['Winter', 'Spring', 'Autumn'],
+          correctIndex: 1
+        },
+        culturalFact: 'In Mathura and nearby towns, Holi festivities can last for more than a week, turning historic streets and courtyards into a vibrant celebration of color, song, and community unity.'
+      },
+      {
+        id: 2,
+        code: '02',
+        emoji: '🏮',
+        festival: 'Lunar New Year',
+        city: 'Beijing',
+        country: 'East & Southeast Asia',
+        regionLabel: 'Beijing, China (East & Southeast Asia)',
+        lat: 39.9042,
+        lng: 116.4074,
+        summary: 'Celebrated across China and much of East and Southeast Asia, Lunar New Year marks the start of a new year on the traditional lunisolar calendar. Families gather for reunion dinners, decorate doorways in red and gold, and wish one another good fortune.',
+        traditions: [
+          'Hanging glowing red lanterns and auspicious spring couplets on homes.',
+          'Watching energetic lion and dragon dances in temple fairs and street parades.',
+          'Exchanging red envelopes (hongbao) symbolizing luck, health, and blessings.'
+        ],
+        challenge: {
+          question: 'Which color is traditionally associated with good luck and protection during Lunar New Year?',
+          options: ['Red', 'Grey', 'Dark Blue'],
+          correctIndex: 0
+        },
+        culturalFact: 'Celebrations continue for 15 days and conclude with the Lantern Festival, when families illuminate the night sky beneath the first full moon of the lunar year.'
+      },
+      {
+        id: 3,
+        code: '03',
+        emoji: '🎡',
+        festival: 'Oktoberfest',
+        city: 'Munich',
+        country: 'Germany',
+        regionLabel: 'Munich, Germany',
+        lat: 48.1351,
+        lng: 11.5820,
+        summary: 'Held annually on Munich’s Theresienwiese fairgrounds, Oktoberfest is the world’s largest folk festival. Visitors from around the globe come together to experience Bavarian brass bands, colorful costume parades, Ferris wheels, and regional cuisine.',
+        traditions: [
+          'Wearing traditional Bavarian clothing including Lederhosen and Dirndls.',
+          'Listening to live folk music inside grand decorated festival tents.',
+          'Enjoying regional favorites like giant pretzels (Brezn) and gingerbread hearts.'
+        ],
+        challenge: {
+          question: 'What event in 1810 inspired the very first Oktoberfest in Munich?',
+          options: ['A royal wedding celebration', 'The opening of a museum', 'A winter harvest market'],
+          correctIndex: 0
+        },
+        culturalFact: 'Despite its name, Oktoberfest actually begins in mid-September so visitors can enjoy milder autumn weather before concluding on the first Sunday of October.'
+      },
+      {
+        id: 4,
+        code: '04',
+        emoji: '🎭',
+        festival: 'Rio Carnival',
+        city: 'Rio de Janeiro',
+        country: 'Brazil',
+        regionLabel: 'Rio de Janeiro, Brazil',
+        lat: -22.9068,
+        lng: -43.1729,
+        summary: 'Rio Carnival transforms Rio de Janeiro into a dazzling stage of samba rhythms, towering floats, and creative costumes. Neighborhood samba schools prepare all year to perform vibrant musical stories celebrating Brazilian heritage and unity.',
+        traditions: [
+          'Parading through the iconic Sambadrome with thousands of dancers and drummers.',
+          'Joining lively open-air neighborhood street parties known as blocos.',
+          'Celebrating Afro-Brazilian musical roots through powerful percussion ensembles.'
+        ],
+        challenge: {
+          question: 'What is the name of the famous venue where Rio’s main samba parades take place?',
+          options: ['The Sambadrome', 'The Grand Canal', 'St. Mark’s Square'],
+          correctIndex: 0
+        },
+        culturalFact: 'A single top samba school can feature more than 3,000 performers, and every parade is judged on rhythm, choreography, float artistry, and storytelling.'
+      },
+      {
+        id: 5,
+        code: '05',
+        emoji: '🎭',
+        festival: 'Venice Carnival',
+        city: 'Venice',
+        country: 'Italy',
+        regionLabel: 'Venice, Italy',
+        lat: 45.4408,
+        lng: 12.3155,
+        summary: 'Dating back to the Middle Ages, the Venice Carnival (Carnevale di Venezia) fills Venice’s canals and historic squares with theater, music, and artistry. St. Mark’s Square becomes an open-air gallery of handcrafted masks and period costumes.',
+        traditions: [
+          'Wearing handcrafted Venetian masks such as the Bauta, Colombina, and Volto.',
+          'Watching the dramatic Flight of the Angel from St. Mark’s bell tower.',
+          'Enjoying decorated gondola parades gliding along the Grand Canal.'
+        ],
+        challenge: {
+          question: 'What iconic handcrafted item is the Venice Carnival most famous for worldwide?',
+          options: ['Venetian masks', 'Paper lanterns', 'Wooden shoes'],
+          correctIndex: 0
+        },
+        culturalFact: 'Historically, masks allowed Venetian citizens from every social class to celebrate side by side as equals, temporarily erasing social boundaries during the festival.'
+      },
+      {
+        id: 6,
+        code: '06',
+        emoji: '🇹🇷',
+        festival: 'May 19',
+        city: 'Giresun',
+        country: 'Türkiye',
+        regionLabel: 'Giresun, Türkiye',
+        lat: 40.9128,
+        lng: 38.3895,
+        summary: 'The Commemoration of Atatürk, Youth and Sports Day celebrates May 19, 1919, marking the beginning of the Turkish War of Independence. Along the Black Sea coast in Giresun and across Türkiye, communities gather for energetic youth parades, sports events, and seaside festivities.',
+        traditions: [
+          'Organizing youth marches, gymnastics displays, athletic races, and traditional folk dances.',
+          'Holding festive evening torchlight processions (fener alayı) filled with flags and songs.',
+          'Celebrating community spirit through concerts, coastal activities, and school ceremonies.'
+        ],
+        challenge: {
+          question: 'Who did Mustafa Kemal Atatürk dedicate the May 19 national celebration to?',
+          options: ['The youth', 'Merchants', 'Explorers'],
+          correctIndex: 0
+        },
+        culturalFact: 'Because May 19, 1919 marked the rebirth of the nation, Mustafa Kemal Atatürk famously chose May 19 as his own symbolic birthday.'
+      }
     ];
 
+    const globeView = document.getElementById('globe-view');
+    const detailView = document.getElementById('detail-view');
+    const finalView = document.getElementById('final-view');
     const container = document.getElementById('globe-element');
     const canvas = document.getElementById('globe-canvas');
     const ctx = canvas.getContext('2d');
+    const finalePill = document.getElementById('finale-pill');
+
+    const topBackBtn = document.getElementById('top-back-btn');
+    const detailProgress = document.getElementById('detail-progress');
+    const detailCode = document.getElementById('detail-code');
+    const detailStatus = document.getElementById('detail-status');
+    const detailTitle = document.getElementById('detail-title');
+    const detailLocation = document.getElementById('detail-location');
+    const detailSummary = document.getElementById('detail-summary');
+    const detailTraditions = document.getElementById('detail-traditions');
+    const challengeQuestion = document.getElementById('challenge-question');
+    const challengeOptions = document.getElementById('challenge-options');
+    const challengeFeedback = document.getElementById('challenge-feedback');
+    const factCard = document.getElementById('fact-card');
+    const factText = document.getElementById('fact-text');
+    const bottomActionBtn = document.getElementById('bottom-action-btn');
+
+    const finalList = document.getElementById('final-list');
+    const finalBackBtn = document.getElementById('final-back-btn');
+    const finalRestartBtn = document.getElementById('final-restart-btn');
+
+    const completedIds = new Set();
 
     const state = {
+      activeView: 'globe',
+      activeDestination: null,
       width: 0,
       height: 0,
       centerX: 0,
@@ -152,6 +782,33 @@
       return ((deg + 180) % 360 + 360) % 360 - 180;
     }
 
+    function isAllCompleted() {
+      return completedIds.size === DESTINATIONS.length;
+    }
+
+    function showView(viewName) {
+      state.activeView = viewName;
+      globeView.classList.toggle('active', viewName === 'globe');
+      detailView.classList.toggle('active', viewName === 'detail');
+      finalView.classList.toggle('active', viewName === 'final');
+
+      if (viewName === 'globe') {
+        state.hoveredPinId = null;
+        container.classList.remove('hovering-pin');
+        finalePill.classList.toggle('visible', isAllCompleted());
+        resizeCanvas();
+      }
+
+      if (viewName === 'detail') {
+        detailView.scrollTop = 0;
+      }
+
+      if (viewName === 'final') {
+        renderFinalBadges();
+        finalView.scrollTop = 0;
+      }
+    }
+
     function resizeCanvas() {
       const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.maxDpr);
       state.width = container.clientWidth;
@@ -173,6 +830,7 @@
     }
 
     function drawAtmosphere() {
+      const lit = isAllCompleted();
       const glow = ctx.createRadialGradient(
         state.centerX,
         state.centerY,
@@ -181,8 +839,8 @@
         state.centerY,
         state.radius * CONFIG.atmosphereOuterRatio
       );
-      glow.addColorStop(0, CONFIG.atmosphereStartColor);
-      glow.addColorStop(1, CONFIG.atmosphereEndColor);
+      glow.addColorStop(0, lit ? CONFIG.litAtmosphereStartColor : CONFIG.atmosphereStartColor);
+      glow.addColorStop(1, lit ? CONFIG.litAtmosphereEndColor : CONFIG.atmosphereEndColor);
 
       ctx.beginPath();
       ctx.arc(state.centerX, state.centerY, state.radius * CONFIG.atmosphereOuterRatio, 0, Math.PI * 2);
@@ -222,7 +880,7 @@
 
       ctx.beginPath();
       pathGenerator(state.landGeoJson);
-      ctx.fillStyle = CONFIG.landFillColor;
+      ctx.fillStyle = isAllCompleted() ? CONFIG.litLandFillColor : CONFIG.landFillColor;
       ctx.fill();
 
       ctx.lineJoin = 'round';
@@ -266,7 +924,19 @@
       ctx.stroke();
     }
 
-    function drawPinShape(x, y, scale) {
+    function drawCompletedPulse(x, y, timestamp) {
+      const phase = (timestamp % CONFIG.pulseCycleMs) / CONFIG.pulseCycleMs;
+      const pulseRadius = CONFIG.pulseMinRadius + phase * (CONFIG.pulseMaxRadius - CONFIG.pulseMinRadius);
+      const pulseAlpha = 1 - phase;
+
+      ctx.beginPath();
+      ctx.arc(x, y, pulseRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${CONFIG.pulseStrokeRgb}, ${pulseAlpha})`;
+      ctx.lineWidth = CONFIG.pulseLineWidth;
+      ctx.stroke();
+    }
+
+    function drawPinShape(x, y, scale, fillColor) {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(scale, scale);
@@ -288,7 +958,7 @@
       ctx.arc(20, 21, 9, 0, Math.PI * 2, true);
       ctx.closePath();
 
-      ctx.fillStyle = CONFIG.pinFillColor;
+      ctx.fillStyle = fillColor;
       ctx.fill('evenodd');
 
       ctx.shadowColor = 'transparent';
@@ -303,7 +973,7 @@
       ctx.restore();
     }
 
-    function drawPins() {
+    function drawPins(timestamp) {
       const viewCenter = [-state.lambda, -state.phi];
       const maxVisibleRad = Math.PI / 2 - CONFIG.pinHorizonMarginRad;
       const visible = [];
@@ -331,7 +1001,12 @@
       state.renderedPins = visible;
 
       visible.forEach(pin => {
-        drawPinShape(pin.x, pin.y, pin.scale);
+        const isDone = completedIds.has(pin.dest.id);
+        if (isDone) {
+          drawCompletedPulse(pin.x, pin.y, timestamp);
+        }
+        const fillColor = isDone ? CONFIG.pinCompletedFillColor : CONFIG.pinFillColor;
+        drawPinShape(pin.x, pin.y, pin.scale, fillColor);
       });
     }
 
@@ -356,13 +1031,104 @@
       return null;
     }
 
-    function handlePinClick(dest) {
-      if (dest.url) {
-        window.open(dest.url, CONFIG.linkTarget, 'noopener,noreferrer');
+    function updateDetailActionState() {
+      const allDone = isAllCompleted();
+      detailProgress.textContent = `${completedIds.size} / ${DESTINATIONS.length} Completed`;
+      bottomActionBtn.textContent = allDone ? 'Open Final Celebration Screen' : 'Return to World Map';
+      bottomActionBtn.classList.toggle('accent', allDone);
+    }
+
+    function handleAnswerClick(dest, optionIndex, buttonEl) {
+      if (completedIds.has(dest.id)) {
+        return;
+      }
+
+      if (optionIndex === dest.challenge.correctIndex) {
+        completedIds.add(dest.id);
+        buttonEl.classList.add('correct');
+        challengeOptions.querySelectorAll('.option-btn').forEach(btn => {
+          btn.disabled = true;
+        });
+
+        detailStatus.textContent = 'Completed';
+        detailStatus.className = 'status-tag completed';
+        challengeFeedback.textContent = 'Challenge completed! This destination is now illuminated on your globe.';
+        challengeFeedback.className = 'success';
+
+        factText.textContent = dest.culturalFact;
+        factCard.classList.add('revealed');
+        updateDetailActionState();
+      } else {
+        buttonEl.classList.add('wrong');
+        buttonEl.disabled = true;
+        challengeFeedback.textContent = 'Not quite — try another answer to unlock the hidden cultural fact.';
+        challengeFeedback.className = '';
       }
     }
 
-    function renderFrame() {
+    function openDestinationPage(dest) {
+      state.activeDestination = dest;
+      const isDone = completedIds.has(dest.id);
+
+      detailCode.textContent = `Destination ${dest.code}`;
+      detailStatus.textContent = isDone ? 'Completed' : 'Not Explored';
+      detailStatus.className = `status-tag ${isDone ? 'completed' : 'pending'}`;
+      detailTitle.textContent = `${dest.emoji} ${dest.festival}`;
+      detailLocation.textContent = dest.regionLabel;
+      detailSummary.textContent = dest.summary;
+
+      detailTraditions.innerHTML = '';
+      dest.traditions.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        detailTraditions.appendChild(li);
+      });
+
+      challengeQuestion.textContent = dest.challenge.question;
+      challengeOptions.innerHTML = '';
+      challengeFeedback.textContent = isDone
+        ? 'Challenge completed! This destination is illuminated on your globe.'
+        : '';
+      challengeFeedback.className = isDone ? 'success' : '';
+
+      dest.challenge.options.forEach((optionText, index) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.textContent = optionText;
+        if (isDone) {
+          btn.disabled = true;
+          if (index === dest.challenge.correctIndex) {
+            btn.classList.add('correct');
+          }
+        }
+        btn.addEventListener('click', () => handleAnswerClick(dest, index, btn));
+        challengeOptions.appendChild(btn);
+      });
+
+      factText.textContent = dest.culturalFact;
+      factCard.classList.toggle('revealed', isDone);
+
+      updateDetailActionState();
+      showView('detail');
+    }
+
+    function renderFinalBadges() {
+      finalList.innerHTML = '';
+      DESTINATIONS.forEach(dest => {
+        const chip = document.createElement('span');
+        chip.className = 'final-chip';
+        chip.textContent = `${dest.emoji} ${dest.city} – ${dest.festival}`;
+        finalList.appendChild(chip);
+      });
+    }
+
+    function restartExpedition() {
+      completedIds.clear();
+      state.activeDestination = null;
+      showView('globe');
+    }
+
+    function renderFrame(timestamp) {
       ctx.clearRect(0, 0, state.width, state.height);
 
       if (state.radius <= 0) {
@@ -385,7 +1151,7 @@
       ctx.restore();
 
       drawRim();
-      drawPins();
+      drawPins(timestamp);
     }
 
     function animate(timestamp) {
@@ -396,22 +1162,27 @@
       const deltaSec = Math.min((timestamp - state.lastFrameTime) / 1000, CONFIG.maxFrameDeltaSec);
       state.lastFrameTime = timestamp;
 
-      if (!state.isDragging) {
-        if (Math.abs(state.velocityLambda) > CONFIG.inertiaMinSpeed || Math.abs(state.velocityPhi) > CONFIG.inertiaMinSpeed) {
-          state.lambda = normalizeAngle(state.lambda + state.velocityLambda);
-          state.phi = clamp(state.phi + state.velocityPhi, -CONFIG.maxTiltDeg, CONFIG.maxTiltDeg);
-          state.velocityLambda *= CONFIG.inertiaDecay;
-          state.velocityPhi *= CONFIG.inertiaDecay;
-        } else if (CONFIG.autoRotate && state.hoveredPinId === null) {
-          state.lambda = normalizeAngle(state.lambda + CONFIG.autoRotateDegPerSec * deltaSec);
+      if (state.activeView === 'globe') {
+        if (!state.isDragging) {
+          if (Math.abs(state.velocityLambda) > CONFIG.inertiaMinSpeed || Math.abs(state.velocityPhi) > CONFIG.inertiaMinSpeed) {
+            state.lambda = normalizeAngle(state.lambda + state.velocityLambda);
+            state.phi = clamp(state.phi + state.velocityPhi, -CONFIG.maxTiltDeg, CONFIG.maxTiltDeg);
+            state.velocityLambda *= CONFIG.inertiaDecay;
+            state.velocityPhi *= CONFIG.inertiaDecay;
+          } else if (CONFIG.autoRotate && state.hoveredPinId === null) {
+            state.lambda = normalizeAngle(state.lambda + CONFIG.autoRotateDegPerSec * deltaSec);
+          }
         }
+        renderFrame(timestamp);
       }
 
-      renderFrame();
       requestAnimationFrame(animate);
     }
 
     container.addEventListener('pointerdown', event => {
+      if (state.activeView !== 'globe') {
+        return;
+      }
       state.isDragging = true;
       state.pointerDownX = event.clientX;
       state.pointerDownY = event.clientY;
@@ -425,6 +1196,10 @@
     });
 
     container.addEventListener('pointermove', event => {
+      if (state.activeView !== 'globe') {
+        return;
+      }
+
       if (!state.isDragging) {
         const hit = findPinAt(event.clientX, event.clientY);
         state.hoveredPinId = hit ? hit.id : null;
@@ -467,7 +1242,7 @@
       if (!state.hasMovedBeyondClick) {
         const hit = findPinAt(event.clientX, event.clientY);
         if (hit) {
-          handlePinClick(hit);
+          openDestinationPage(hit);
         }
       }
     }
@@ -477,6 +1252,24 @@
     container.addEventListener('pointerleave', () => {
       state.hoveredPinId = null;
       container.classList.remove('hovering-pin');
+    });
+
+    topBackBtn.addEventListener('click', () => showView('globe'));
+    bottomActionBtn.addEventListener('click', () => {
+      if (isAllCompleted()) {
+        showView('final');
+      } else {
+        showView('globe');
+      }
+    });
+    finalePill.addEventListener('click', () => showView('final'));
+    finalBackBtn.addEventListener('click', () => showView('globe'));
+    finalRestartBtn.addEventListener('click', restartExpedition);
+
+    window.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && state.activeView !== 'globe') {
+        showView('globe');
+      }
     });
 
     window.addEventListener('resize', resizeCanvas);
