@@ -20,23 +20,27 @@
     #globe-element {
       width: 100%;
       height: 100%;
+      cursor: grab;
     }
 
-    .map-pin-link {
-      display: block;
-      width: 28px;
-      height: 36px;
-      transform: translateY(-45%);
+    #globe-element:active {
+      cursor: grabbing;
+    }
+
+    .map-pin {
+      width: 24px;
+      height: 31px;
+      transform: translateY(-42%);
       cursor: pointer;
       pointer-events: auto;
-      text-decoration: none;
+      user-select: none;
       transition: transform 0.2s ease, filter 0.2s ease;
-      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
     }
 
-    .map-pin-link:hover {
-      transform: translateY(-52%) scale(1.18);
-      filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.6));
+    .map-pin:hover {
+      transform: translateY(-48%) scale(1.16);
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
     }
 
     .map-pin-svg {
@@ -57,32 +61,35 @@
       canvasBackground: 'rgba(0,0,0,0)',
       oceanTextureWidth: 64,
       oceanTextureHeight: 64,
-      oceanColorTop: '#2d62b3',
-      oceanColorMid: '#244f96',
-      oceanColorBottom: '#1c3d75',
-      landColor: '#9ca3af',
-      landSideColor: '#6b7280',
-      landStrokeColor: '#7b8794',
+      oceanColorTop: '#4a70b0',
+      oceanColorMid: '#3b5d99',
+      oceanColorBottom: '#2d4b80',
+      landColor: '#8d96a3',
+      landSideColor: '#697280',
+      landStrokeColor: '#5c6675',
       landAltitude: 0.008,
-      atmosphereColor: '#60a5fa',
-      atmosphereAltitude: 0.14,
+      showAtmosphere: true,
+      atmosphereColor: '#5278b8',
+      atmosphereAltitude: 0.06,
       pinAltitude: 0.015,
-      pinFillColor: '#f26513',
-      pinStrokeColor: '#2b0d02',
-      pinStrokeWidth: 3.2,
-      autoRotateSpeed: 0.45,
-      initialLat: 26,
-      initialLng: 28,
-      initialAltitude: 2.15
+      pinFillColor: '#e85d10',
+      pinStrokeColor: '#260b02',
+      pinStrokeWidth: 3.4,
+      autoRotateSpeed: 0.4,
+      initialLat: 20,
+      initialLng: 30,
+      initialAltitude: 2.05,
+      focusAltitude: 1.75,
+      focusDurationMs: 700
     };
 
     const DESTINATIONS = [
-      { id: 1, name: 'Holi - Mathura', lat: 27.4924, lng: 77.6737, url: 'https://example.com/holi' },
-      { id: 2, name: 'Lunar New Year - Beijing', lat: 39.9042, lng: 116.4074, url: 'https://example.com/lunar-new-year' },
-      { id: 3, name: 'Oktoberfest - Munich', lat: 48.1351, lng: 11.5820, url: 'https://example.com/oktoberfest' },
-      { id: 4, name: 'Rio Carnival - Rio de Janeiro', lat: -22.9068, lng: -43.1729, url: 'https://example.com/rio-carnival' },
-      { id: 5, name: 'Venice Carnival - Venice', lat: 45.4408, lng: 12.3155, url: 'https://example.com/venice-carnival' },
-      { id: 6, name: 'May 19 - Samsun', lat: 41.2867, lng: 36.3300, url: 'https://example.com/may-19' }
+      { id: 1, name: 'Holi - Mathura', lat: 27.4924, lng: 77.6737 },
+      { id: 2, name: 'Lunar New Year - Beijing', lat: 39.9042, lng: 116.4074 },
+      { id: 3, name: 'Oktoberfest - Munich', lat: 48.1351, lng: 11.5820 },
+      { id: 4, name: 'Rio Carnival - Rio de Janeiro', lat: -22.9068, lng: -43.1729 },
+      { id: 5, name: 'Venice Carnival - Venice', lat: 45.4408, lng: 12.3155 },
+      { id: 6, name: 'May 19 - Samsun', lat: 41.2867, lng: 36.3300 }
     ];
 
     function createOceanTexture() {
@@ -100,14 +107,12 @@
     }
 
     function createPinElement(destination, globeInstance) {
-      const link = document.createElement('a');
-      link.className = 'map-pin-link';
-      link.href = destination.url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.setAttribute('aria-label', destination.name);
+      const pin = document.createElement('div');
+      pin.className = 'map-pin';
+      pin.setAttribute('role', 'button');
+      pin.setAttribute('aria-label', destination.name);
 
-      link.innerHTML = `
+      pin.innerHTML = `
         <svg class="map-pin-svg" viewBox="0 0 40 52" xmlns="http://www.w3.org/2000/svg">
           <path
             fill-rule="evenodd"
@@ -120,15 +125,26 @@
         </svg>
       `;
 
-      link.addEventListener('mouseenter', () => {
+      pin.addEventListener('mouseenter', () => {
         globeInstance.controls().autoRotate = false;
       });
 
-      link.addEventListener('mouseleave', () => {
+      pin.addEventListener('mouseleave', () => {
         globeInstance.controls().autoRotate = true;
       });
 
-      return link;
+      pin.addEventListener('click', () => {
+        globeInstance.pointOfView(
+          {
+            lat: destination.lat,
+            lng: destination.lng,
+            altitude: CONFIG.focusAltitude
+          },
+          CONFIG.focusDurationMs
+        );
+      });
+
+      return pin;
     }
 
     const container = document.getElementById('globe-element');
@@ -138,6 +154,7 @@
       .height(container.clientHeight)
       .backgroundColor(CONFIG.canvasBackground)
       .globeImageUrl(createOceanTexture())
+      .showAtmosphere(CONFIG.showAtmosphere)
       .atmosphereColor(CONFIG.atmosphereColor)
       .atmosphereAltitude(CONFIG.atmosphereAltitude)
       .polygonCapColor(() => CONFIG.landColor)
@@ -153,6 +170,7 @@
     globe.controls().autoRotate = true;
     globe.controls().autoRotateSpeed = CONFIG.autoRotateSpeed;
     globe.controls().enableZoom = false;
+    globe.controls().enablePan = false;
     globe.pointOfView({
       lat: CONFIG.initialLat,
       lng: CONFIG.initialLng,
