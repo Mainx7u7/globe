@@ -1,1286 +1,2587 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Your Celebration Expedition</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Celebration Expedition — The World Celebration Lights</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- D3.js v7 & TopoJSON Client v3 for Natural Earth World Map -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+
+  <!-- Editorial Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+          },
+          colors: {
+            midnight: '#080d1a',
+            atlas: '#0f172a',
+          }
+        }
+      }
+    };
+  </script>
+
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    body {
+      background-color: #080d1a;
+      color: #f8fafc;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(245, 158, 11, 0.09), transparent),
+        radial-gradient(circle at 10% 35%, rgba(56, 189, 248, 0.05), transparent 35%),
+        radial-gradient(circle at 90% 45%, rgba(236, 72, 153, 0.05), transparent 35%);
     }
 
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: transparent;
-      color: #1e293b;
-    }
-
-    .view {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transition: opacity 0.25s ease, visibility 0.25s ease;
-    }
-
-    .view.active {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-    }
-
-    #globe-view {
-      z-index: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: transparent;
-    }
-
-    #globe-element {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      touch-action: none;
-      cursor: grab;
-    }
-
-    #globe-element.dragging {
-      cursor: grabbing;
-    }
-
-    #globe-canvas {
-      display: block;
-    }
-
-    #pin-layer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-    }
-
-    .pin-btn {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 26px;
-      height: 34px;
-      padding: 0;
-      border: none;
-      background: transparent;
-      color: #e85d10;
-      cursor: pointer;
-      pointer-events: auto;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      outline: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .pin-btn.visible {
-      display: flex;
-    }
-
-    .pin-btn.completed {
-      color: #f59e0b;
-    }
-
-    .pin-svg {
+    /* Strictly scope SVG sizing to the main map only */
+    #world-map-svg {
       width: 100%;
       height: 100%;
       display: block;
-      transform-origin: 50% 93%;
-      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.42));
-      transition: transform 0.16s ease, filter 0.16s ease;
     }
 
-    .pin-btn:hover .pin-svg,
-    .pin-btn:focus-visible .pin-svg {
-      transform: scale(1.24);
-      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
+    .glass-card {
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
     }
 
-    .pin-pulse {
-      position: absolute;
-      left: 50%;
-      top: 93%;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      border: 2px solid #f59e0b;
-      transform: translate(-50%, -50%) scale(0.5);
-      opacity: 0;
-      pointer-events: none;
+    .atlas-stage {
+      background: radial-gradient(ellipse at 50% 48%, #101d38 0%, #091022 72%, #060a14 100%);
+      box-shadow:
+        0 28px 65px -20px rgba(0, 0, 0, 0.85),
+        inset 0 0 85px rgba(6, 10, 20, 0.85),
+        0 0 0 1px rgba(148, 163, 184, 0.18);
     }
 
-    .pin-btn.completed .pin-pulse {
-      animation: pinPulse 1.6s ease-out infinite;
+    .country-path {
+      transition: fill 0.65s ease, stroke 0.65s ease, fill-opacity 0.4s ease;
+      cursor: default;
+    }
+    .country-path:hover {
+      fill-opacity: 0.92;
+      stroke: rgba(248, 250, 252, 0.4);
     }
 
-    @keyframes pinPulse {
-      0% {
-        transform: translate(-50%, -50%) scale(0.45);
-        opacity: 0.95;
-      }
-      100% {
-        transform: translate(-50%, -50%) scale(2.4);
-        opacity: 0;
-      }
-    }
-
-    #finale-pill {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: none;
-      padding: 10px 20px;
-      border: none;
-      border-radius: 999px;
-      background: #e85d10;
-      color: #ffffff;
-      font-size: 13.5px;
-      font-weight: 700;
+    /* CRITICAL FIX: Never transform .marker-anchor.
+       Apply hover scale ONLY to .marker-hit-group around local (0px, 0px). */
+    .marker-anchor {
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(232, 93, 16, 0.38);
-      transition: transform 0.2s ease, background 0.2s ease;
-      z-index: 10;
+    }
+    .marker-hit-group {
+      transform-origin: 0px 0px;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .marker-anchor:hover .marker-hit-group,
+    .marker-anchor:focus .marker-hit-group {
+      transform: scale(1.18);
+    }
+    .marker-anchor:hover .marker-label-pill,
+    .marker-anchor:focus .marker-label-pill {
+      stroke: #fbbf24;
+      fill: rgba(15, 23, 42, 0.98);
+    }
+    .marker-anchor:hover .marker-label-text,
+    .marker-anchor:focus .marker-label-text {
+      fill: #ffffff;
     }
 
-    #finale-pill.visible {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
+    /* Pulse & Glow Rings anchored strictly at (0px, 0px) */
+    @keyframes radarPulse {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      75% { transform: scale(1.9); opacity: 0; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    .marker-radar-ring {
+      transform-origin: 0px 0px;
+      animation: radarPulse 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
     }
 
-    #finale-pill:hover {
-      background: #cf4e08;
-      transform: translateX(-50%) translateY(-2px);
+    @keyframes haloBreathe {
+      0%, 100% { transform: scale(1); opacity: 0.6; }
+      50% { transform: scale(1.38); opacity: 0.2; }
+    }
+    .marker-glow-ring {
+      transform-origin: 0px 0px;
+      animation: haloBreathe 3s ease-in-out infinite;
     }
 
-    #detail-view,
-    #final-view {
-      z-index: 20;
-      background: #f6f4ef;
-      overflow-y: auto;
-      padding: 28px 20px;
+    @keyframes unlockRipple {
+      0% { transform: scale(0.5); opacity: 1; stroke-width: 4.5; }
+      100% { transform: scale(4.2); opacity: 0; stroke-width: 0.4; }
+    }
+    .unlock-ripple {
+      transform-origin: 0px 0px;
+      animation: unlockRipple 1.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .page-shell {
-      max-width: 780px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
+    @keyframes arcDash {
+      to { stroke-dashoffset: -28; }
+    }
+    .flight-arc {
+      stroke-dasharray: 5 5;
+      animation: arcDash 2s linear infinite;
     }
 
-    .top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(14px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-modal {
+      animation: modalPop 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .back-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 16px;
-      border-radius: 999px;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #1e293b;
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s ease, border-color 0.2s ease;
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: gentleShake 0.38s ease-in-out;
     }
 
-    .back-btn:hover {
-      background: #f1f5f9;
-      border-color: #94a3b8;
+    /* Venice Mask monochrome -> vibrant color transition */
+    .venice-mask-svg {
+      transition: filter 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .venice-mask-uncolored {
+      filter: grayscale(100%) brightness(0.75) contrast(1.05);
+    }
+    .venice-mask-colored {
+      filter: grayscale(0%) brightness(1.06) drop-shadow(0 0 18px rgba(168, 85, 247, 0.55));
+      transform: scale(1.05);
     }
 
-    .progress-pill {
-      font-size: 12.5px;
-      font-weight: 700;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: #e2e8f0;
-      color: #334155;
-    }
-
-    .hero-card,
-    .content-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 20px;
-      padding: 24px 26px;
-      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
-    }
-
-    .meta-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
-
-    .code-tag {
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #fff1e8;
-      color: #c2410c;
-    }
-
-    .status-tag {
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-
-    .status-tag.pending {
-      background: #f1f5f9;
-      color: #64748b;
-    }
-
-    .status-tag.completed {
-      background: #dcfce7;
-      color: #15803d;
-    }
-
-    #detail-title {
-      font-size: 28px;
-      font-weight: 800;
-      color: #0f172a;
-      line-height: 1.2;
-      margin-bottom: 4px;
-    }
-
-    #detail-location {
-      font-size: 14px;
-      font-weight: 600;
-      color: #64748b;
-      margin-bottom: 14px;
-    }
-
-    #detail-summary {
-      font-size: 15px;
-      line-height: 1.65;
-      color: #334155;
-    }
-
-    .section-heading {
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      color: #64748b;
-      margin-bottom: 12px;
-    }
-
-    #detail-traditions {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    #detail-traditions li {
-      font-size: 14.5px;
-      line-height: 1.55;
-      color: #334155;
-      padding-left: 18px;
-      position: relative;
-    }
-
-    #detail-traditions li::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 8px;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #e85d10;
-    }
-
-    #challenge-question {
-      font-size: 15.5px;
-      font-weight: 700;
-      color: #0f172a;
-      margin-bottom: 14px;
-      line-height: 1.45;
-    }
-
-    #challenge-options {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-
-    .option-btn {
-      width: 100%;
-      text-align: left;
-      padding: 12px 16px;
-      border-radius: 12px;
-      border: 1.5px solid #cbd5e1;
-      background: #f8fafc;
-      color: #1e293b;
-      font-size: 14.5px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-
-    .option-btn:hover:not(:disabled) {
-      border-color: #e85d10;
-      background: #fff7f2;
-    }
-
-    .option-btn.correct {
-      border-color: #16a34a;
-      background: #dcfce7;
-      color: #14532d;
-      font-weight: 700;
-    }
-
-    .option-btn.wrong {
-      border-color: #dc2626;
-      background: #fee2e2;
-      color: #7f1d1d;
-    }
-
-    #challenge-feedback {
-      margin-top: 10px;
-      font-size: 13.5px;
-      font-weight: 600;
-      min-height: 20px;
-      color: #b91c1c;
-    }
-
-    #challenge-feedback.success {
-      color: #15803d;
-    }
-
-    #fact-card {
-      display: none;
-      background: linear-gradient(135deg, #fffbeb, #fff1e6);
-      border: 1.5px solid #f59e0b;
-      border-radius: 20px;
-      padding: 20px 24px;
-    }
-
-    #fact-card.revealed {
-      display: block;
-      animation: fadeUp 0.3s ease;
-    }
-
-    .fact-heading {
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      color: #b45309;
-      margin-bottom: 8px;
-    }
-
-    #fact-text {
-      font-size: 14.5px;
-      line-height: 1.6;
-      color: #1e293b;
-    }
-
-    .bottom-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      padding-bottom: 12px;
-    }
-
-    .primary-btn {
-      padding: 11px 20px;
-      border-radius: 12px;
-      border: none;
-      background: #1e3a5f;
-      color: #ffffff;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background 0.2s ease;
-    }
-
-    .primary-btn:hover {
-      background: #152c4a;
-    }
-
-    .primary-btn.accent {
-      background: #e85d10;
-    }
-
-    .primary-btn.accent:hover {
-      background: #cf4e08;
-    }
-
-    #final-view {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .final-card {
-      max-width: 640px;
-      width: 100%;
-      background: #ffffff;
-      border: 1.5px solid #f59e0b;
-      border-radius: 26px;
-      padding: 36px 30px;
-      text-align: center;
-      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
-    }
-
-    .final-tag {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: #fef3c7;
-      color: #b45309;
-      margin-bottom: 16px;
-    }
-
-    .final-card h1 {
-      font-size: 28px;
-      line-height: 1.25;
-      color: #0f172a;
-      margin-bottom: 14px;
-    }
-
-    .final-card p {
-      font-size: 15px;
-      line-height: 1.65;
-      color: #475569;
-      margin-bottom: 22px;
-    }
-
-    .final-list {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 26px;
-    }
-
-    .final-chip {
-      font-size: 12.5px;
-      font-weight: 700;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      color: #1e293b;
-    }
-
-    .final-actions {
-      display: flex;
-      justify-content: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    @keyframes fadeUp {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #080d1a; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
   </style>
 </head>
-<body>
-  <section id="globe-view" class="view active">
-    <div id="globe-element">
-      <canvas id="globe-canvas"></canvas>
-      <div id="pin-layer"></div>
-    </div>
-    <button id="finale-pill" type="button">All 6 Illuminated • Open Final Screen</button>
-  </section>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-amber-400/30 selection:text-amber-100">
 
-  <section id="detail-view" class="view">
-    <div class="page-shell">
-      <div class="top-bar">
-        <button id="top-back-btn" class="back-btn" type="button">&larr; Back to Map</button>
-        <span id="detail-progress" class="progress-pill">0 / 6 Completed</span>
-      </div>
-
-      <article class="hero-card">
-        <div class="meta-row">
-          <span id="detail-code" class="code-tag"></span>
-          <span id="detail-status" class="status-tag pending"></span>
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION BAR -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-midnight/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <a href="#top" class="flex items-center gap-3 group shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-rose-500 flex items-center justify-center shadow-lg shadow-amber-500/20 text-slate-950 font-extrabold text-sm">
+          ✦
         </div>
-        <h1 id="detail-title"></h1>
-        <p id="detail-location"></p>
-        <p id="detail-summary"></p>
-      </article>
+        <div class="leading-tight">
+          <div id="nav-brand" class="text-sm sm:text-base font-extrabold tracking-tight text-white group-hover:text-amber-200 transition">Celebration Expedition</div>
+          <div id="nav-tagline" class="hidden sm:block text-[11px] font-medium text-slate-400">The World Celebration Lights</div>
+        </div>
+      </a>
 
-      <article class="content-card">
-        <h2 class="section-heading">Key Traditions</h2>
-        <ul id="detail-traditions"></ul>
-      </article>
+      <!-- Section Links -->
+      <nav class="hidden md:flex items-center gap-1 text-xs font-semibold text-slate-300">
+        <a id="nav-link-map" href="#map-section" class="px-3 py-2 rounded-lg hover:bg-slate-800/70 hover:text-white transition">Map</a>
+        <a id="nav-link-dest" href="#destinations-section" class="px-3 py-2 rounded-lg hover:bg-slate-800/70 hover:text-white transition">Destinations</a>
+        <a id="nav-link-almanac" href="#almanac-section" class="px-3 py-2 rounded-lg hover:bg-slate-800/70 hover:text-white transition">Almanac</a>
+      </nav>
 
-      <article class="content-card">
-        <h2 class="section-heading">Destination Challenge</h2>
-        <p id="challenge-question"></p>
-        <div id="challenge-options"></div>
-        <p id="challenge-feedback"></p>
-      </article>
+      <!-- Live Progress & Controls -->
+      <div class="flex items-center gap-2">
+        <div class="hidden lg:flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-800">
+          <div id="nav-orbs" class="flex items-center gap-1.5"></div>
+          <span id="nav-progress-text" class="text-xs font-bold text-slate-200">0 / 6 Illuminated</span>
+        </div>
 
-      <article id="fact-card">
-        <h2 class="fact-heading">Hidden Cultural Fact Unlocked</h2>
-        <p id="fact-text"></p>
-      </article>
+        <div class="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 text-xs font-bold text-amber-300">
+          <span>✨</span>
+          <span id="nav-accuracy-text">Accuracy: --</span>
+        </div>
 
-      <div class="bottom-actions">
-        <button id="bottom-action-btn" class="primary-btn" type="button">Return to World Map</button>
+        <button onclick="toggleSound()" aria-label="Toggle Sound" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-center text-slate-200 transition active:scale-95">
+          <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+
+        <button onclick="openResetModal()" aria-label="Reset Progress" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-center text-slate-300 hover:text-rose-400 transition active:scale-95">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
       </div>
     </div>
-  </section>
+  </header>
 
-  <section id="final-view" class="view">
-    <div class="final-card">
-      <span class="final-tag">Expedition Complete • 6 / 6 Illuminated</span>
-      <h1>Six Celebrations. Six Cultures. One Connected World.</h1>
-      <p>Although celebrations differ across countries and traditions, they all bring people together in meaningful and joyful ways. Every destination on your globe is now illuminated.</p>
-      <div id="final-list" class="final-list"></div>
-      <div class="final-actions">
-        <button id="final-back-btn" class="primary-btn accent" type="button">Return to Illuminated Globe</button>
-        <button id="final-restart-btn" class="back-btn" type="button">Restart Expedition</button>
+  <!-- ===================================================================== -->
+  <!-- MAIN PAGE CONTENT -->
+  <!-- ===================================================================== -->
+  <main id="top" class="flex-1">
+
+    <!-- HERO SECTION -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <span>🌍</span>
+            <span id="hero-eyebrow">Interactive Cultural Atlas</span>
+          </div>
+          <h1 id="hero-title" class="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight">
+            Your Celebration <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-rose-400">Expedition</span>
+          </h1>
+          <p id="hero-subtitle" class="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
+            Select a destination on the world map to begin your exploration, complete vocabulary &amp; grammar challenges, and illuminate the globe.
+          </p>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3 w-full lg:w-auto lg:min-w-[360px]">
+          <div class="glass-card rounded-2xl px-4 py-3 text-center">
+            <div id="stat-val-1" class="text-lg sm:text-xl font-extrabold text-amber-300">0 / 6</div>
+            <div id="stat-label-1" class="text-[11px] font-semibold text-slate-400 mt-0.5">Explored</div>
+          </div>
+          <div class="glass-card rounded-2xl px-4 py-3 text-center">
+            <div id="stat-val-2" class="text-lg sm:text-xl font-extrabold text-sky-300">0 / 6</div>
+            <div id="stat-label-2" class="text-[11px] font-semibold text-slate-400 mt-0.5">Facts</div>
+          </div>
+          <div class="glass-card rounded-2xl px-4 py-3 text-center">
+            <div id="stat-val-3" class="text-lg sm:text-xl font-extrabold text-emerald-400">--</div>
+            <div id="stat-label-3" class="text-[11px] font-semibold text-slate-400 mt-0.5">Accuracy</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE WORLD MAP SECTION -->
+    <section id="map-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+      <div class="glass-card rounded-3xl p-3 sm:p-5">
+        <!-- Map Toolbar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 px-1">
+          <div>
+            <h2 id="map-title" class="text-base sm:text-lg font-bold text-white">The World Celebration Lights</h2>
+            <p id="map-hint" class="text-xs sm:text-sm text-slate-400">Click any grey marker or pill label to start its mini-game and light up that country.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-view-finale" onclick="openFinaleModal()" class="hidden px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 transition active:scale-95">
+              🏆 <span id="btn-finale-label">View Finale</span>
+            </button>
+            <button onclick="zoomMap(1.35)" aria-label="Zoom In" class="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm transition">+</button>
+            <button onclick="zoomMap(0.74)" aria-label="Zoom Out" class="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm transition">−</button>
+            <button id="btn-map-reset" onclick="resetMapZoom()" class="px-3 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold transition">Reset View</button>
+          </div>
+        </div>
+
+        <!-- Quick-Focus Chips -->
+        <div id="map-chips" class="flex items-center gap-2 overflow-x-auto pb-3 mb-1"></div>
+
+        <!-- Atlas Canvas Stage -->
+        <div id="map-stage" class="atlas-stage relative w-full aspect-[16/9] min-h-[280px] max-h-[620px] rounded-2xl overflow-hidden select-none">
+          <svg id="world-map-svg" role="img" aria-label="Interactive World Celebration Map"></svg>
+          <canvas id="fx-canvas" class="pointer-events-none absolute inset-0 w-full h-full"></canvas>
+
+          <!-- Country Hover Tooltip -->
+          <div id="map-tooltip" class="hidden pointer-events-none absolute z-20 px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-700 text-[11px] font-semibold text-slate-100 shadow-lg"></div>
+
+          <!-- Map Loading Overlay -->
+          <div id="map-loader" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-950/80 backdrop-blur-sm">
+            <div class="w-9 h-9 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin"></div>
+            <span id="map-loading-text" class="text-xs sm:text-sm font-semibold text-slate-300">Loading World Atlas...</span>
+          </div>
+
+          <!-- Finale Celebration Banner (Shown at 6/6) -->
+          <div id="map-finale-banner" class="hidden absolute bottom-3 left-3 right-3 z-20 px-4 py-3 rounded-2xl bg-slate-950/85 border border-amber-400/50 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-2 shadow-xl">
+            <div class="flex items-center gap-2.5 text-center sm:text-left">
+              <span class="text-lg">✨</span>
+              <span id="map-finale-text" class="font-serif text-sm sm:text-base font-bold text-amber-200">Six Celebrations. Six Cultures. One Connected World.</span>
+            </div>
+            <button id="map-finale-btn" onclick="openFinaleModal()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition shrink-0">
+              Finale
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIX DESTINATIONS ITINERARY SECTION -->
+    <section id="destinations-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 border-t border-slate-800/70">
+      <div class="mb-6">
+        <span id="dest-eyebrow" class="text-xs font-bold uppercase tracking-wider text-amber-400">Six Global Stops • 12-Minute World Tour</span>
+        <h2 id="dest-heading" class="font-serif text-2xl sm:text-3xl font-bold text-white mt-1">Expedition Itinerary</h2>
+        <p id="dest-sub" class="text-sm text-slate-400 mt-1">Play each celebration's custom vocabulary or grammar mini-game directly from here.</p>
+      </div>
+      <div id="destinations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+    </section>
+
+    <!-- CULTURAL ALMANAC (HIDDEN FACTS VAULT) -->
+    <section id="almanac-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-16 border-t border-slate-800/70">
+      <div class="mb-6">
+        <span id="almanac-eyebrow" class="text-xs font-bold uppercase tracking-wider text-sky-400">Cultural Almanac</span>
+        <h2 id="almanac-heading" class="font-serif text-2xl sm:text-3xl font-bold text-white mt-1">Unlocked Cultural Facts</h2>
+        <p id="almanac-sub" class="text-sm text-slate-400 mt-1">Complete each destination's challenge to unlock its hidden cultural insight.</p>
+      </div>
+      <div id="almanac-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER -->
+  <!-- ===================================================================== -->
+  <footer class="border-t border-slate-800/80 bg-slate-950/60 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+      <div>
+        <div id="footer-title" class="text-sm font-bold text-white">Celebration Expedition</div>
+        <p id="footer-note" class="text-xs text-slate-400 mt-0.5">Six Celebrations. Six Cultures. One Connected World.</p>
+      </div>
+      <div class="flex items-center gap-4 text-xs font-semibold text-slate-400">
+        <a id="footer-map" href="#map-section" class="hover:text-amber-300 transition">Map</a>
+        <a id="footer-dest" href="#destinations-section" class="hover:text-amber-300 transition">Destinations</a>
+        <a id="footer-almanac" href="#almanac-section" class="hover:text-amber-300 transition">Almanac</a>
       </div>
     </div>
-  </section>
+  </footer>
 
-  <script src="https://unpkg.com/d3@7"></script>
-  <script src="https://unpkg.com/topojson-client@3"></script>
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: CUSTOM INTERACTIVE MINI-GAME MODAL -->
+  <!-- ===================================================================== -->
+  <div id="challenge-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto">
+    <div class="animate-modal relative w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div id="challenge-bar" class="h-1.5 w-full bg-amber-400 shrink-0"></div>
+
+      <div class="px-4 sm:px-7 pt-4 pb-3.5 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <div id="challenge-icon" class="w-11 h-11 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center shrink-0"></div>
+          <div>
+            <div class="flex items-center flex-wrap gap-1.5">
+              <span id="challenge-num" class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-slate-800 text-slate-300">01</span>
+              <span id="challenge-country" class="text-xs font-semibold uppercase tracking-wider text-slate-400">India</span>
+              <span id="challenge-focus-badge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">Vocabulary</span>
+            </div>
+            <h3 id="challenge-title" class="text-base sm:text-xl font-bold text-white leading-tight mt-0.5">Holi — The Missing Words</h3>
+          </div>
+        </div>
+        <button onclick="closeChallengeModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition shrink-0">
+          ✕ <span id="btn-close-challenge" class="ml-1">Close</span>
+        </button>
+      </div>
+
+      <!-- Dynamic Scrollable Mini-Game Stage -->
+      <div id="minigame-stage" class="px-4 sm:px-7 py-5 overflow-y-auto flex-1">
+        <!-- Rendered per destination -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: HIDDEN CULTURAL FACT REVEAL -->
+  <!-- ===================================================================== -->
+  <div id="fact-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="animate-modal relative w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl overflow-hidden my-auto">
+      <div id="fact-header-bg" class="relative px-6 pt-8 pb-6 text-center">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+          <span>✨</span>
+          <span id="fact-badge">Hidden Cultural Fact Revealed</span>
+        </div>
+        <div id="fact-icon" class="w-16 h-16 mx-auto rounded-2xl bg-slate-900/80 border border-slate-700 flex items-center justify-center mb-3 shadow-xl"></div>
+        <h3 id="fact-title" class="font-serif text-2xl font-bold text-white"></h3>
+        <p id="fact-country" class="text-sm font-medium text-slate-300 mt-0.5"></p>
+      </div>
+
+      <div class="px-6 py-6">
+        <div class="p-5 rounded-2xl bg-slate-950/75 border border-slate-800 text-slate-200 text-sm sm:text-base leading-relaxed">
+          <p id="fact-body"></p>
+        </div>
+
+        <div class="mt-6 flex flex-col sm:flex-row items-center gap-3">
+          <button id="btn-fact-primary" onclick="confirmLightUpRegion()" class="w-full sm:flex-1 px-5 py-3 rounded-xl font-bold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 hover:from-amber-200 hover:to-orange-300 shadow-lg shadow-amber-500/20 transition active:scale-95">
+            Return to Map &amp; Illuminate ✨
+          </button>
+          <button id="btn-fact-replay" onclick="replayChallengeFromFact()" class="hidden w-full sm:w-auto px-4 py-3 rounded-xl font-semibold text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+            Replay
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: GRAND FINALE (6/6 ILLUMINATED) -->
+  <!-- ===================================================================== -->
+  <div id="finale-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="animate-modal relative w-full max-w-3xl bg-slate-900 border border-amber-400/40 rounded-3xl shadow-2xl overflow-hidden my-auto">
+      <div class="px-6 pt-8 pb-6 text-center bg-gradient-to-b from-amber-500/20 via-rose-500/10 to-slate-900 border-b border-slate-800">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-300 to-rose-500 flex items-center justify-center shadow-lg shadow-amber-500/30 mb-4 text-3xl">
+          🏆
+        </div>
+        <h2 id="finale-quote" class="font-serif text-2xl sm:text-3xl font-bold text-amber-200 leading-tight">
+          Six Celebrations. Six Cultures. One Connected World.
+        </h2>
+        <p id="finale-desc" class="mt-3 text-sm sm:text-base text-slate-300 max-w-xl mx-auto leading-relaxed">
+          Although celebrations differ across countries, they all bring people together in joy, tradition, and unity. You have illuminated the entire world!
+        </p>
+
+        <div class="mt-6 grid grid-cols-3 gap-3 max-w-lg mx-auto">
+          <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-xl font-extrabold text-amber-300">6 / 6</div>
+            <div id="finale-stat-1" class="text-[11px] text-slate-400 font-semibold mt-0.5">Illuminated</div>
+          </div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5">
+            <div id="finale-acc-val" class="text-xl font-extrabold text-emerald-400">100%</div>
+            <div id="finale-stat-2" class="text-[11px] text-slate-400 font-semibold mt-0.5">Accuracy</div>
+          </div>
+          <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5">
+            <div id="finale-rank-val" class="text-sm sm:text-base font-extrabold text-sky-300 mt-1">Master Explorer</div>
+            <div id="finale-stat-3" class="text-[11px] text-slate-400 font-semibold mt-0.5">Rank</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-5 max-h-[38vh] overflow-y-auto">
+        <h3 id="finale-vault-title" class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Unlocked Cultural Highlights</h3>
+        <div id="finale-facts-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-950/70 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-end gap-3">
+        <button onclick="closeFinaleModal()" id="btn-finale-review" class="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 transition">
+          Explore Lit Map
+        </button>
+        <button onclick="confirmReset()" id="btn-finale-replay" class="w-full sm:w-auto px-5 py-2.5 rounded-xl font-semibold text-sm text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+          Play Again
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: RESET CONFIRMATION -->
+  <!-- ===================================================================== -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="animate-modal w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-2xl text-center">
+      <div class="w-12 h-12 mx-auto rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </div>
+      <h3 id="reset-title" class="text-lg font-bold text-white mb-1">Reset Expedition?</h3>
+      <p id="reset-desc" class="text-sm text-slate-400 mb-5">All illuminated regions, unlocked facts, and your score will be cleared.</p>
+      <div class="flex items-center gap-3">
+        <button onclick="closeResetModal()" id="btn-reset-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-200 transition">Cancel</button>
+        <button onclick="confirmReset()" id="btn-reset-go" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white transition">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC -->
+  <!-- ===================================================================== -->
   <script>
-    const CONFIG = {
-      worldLandUrl: 'https://unpkg.com/world-atlas@2/land-110m.json',
-      maxDpr: 2,
-      globeRadiusRatio: 0.43,
-      geoPrecision: 0.25,
-      clipAngleDeg: 90,
-      initialLambda: -35,
-      initialPhi: -25,
-      maxTiltDeg: 90,
-      autoRotate: true,
-      autoRotateDegPerSec: 9,
-      dragSensitivity: 0.32,
-      inertiaDecay: 0.92,
-      inertiaMinSpeed: 0.01,
-      maxFrameDeltaSec: 0.05,
-      atmosphereInnerRatio: 0.95,
-      atmosphereOuterRatio: 1.11,
-      atmosphereStartColor: 'rgba(126, 182, 232, 0.34)',
-      atmosphereEndColor: 'rgba(126, 182, 232, 0)',
-      litAtmosphereStartColor: 'rgba(251, 191, 36, 0.42)',
-      litAtmosphereEndColor: 'rgba(251, 191, 36, 0)',
-      lightOffsetRatioX: -0.3,
-      lightOffsetRatioY: -0.3,
-      oceanGradientInnerRatio: 0.06,
-      oceanGradientOuterRatio: 1.28,
-      oceanColorLight: '#5a90c2',
-      oceanColorMid: '#3f73a6',
-      oceanColorDeep: '#2a537d',
-      landFillColor: '#d3d8de',
-      litLandFillColor: '#e9dfd0',
-      coastStrokeColor: 'rgba(32, 58, 86, 0.28)',
-      coastStrokeWidth: 0.9,
-      shadingInnerRatio: 0.14,
-      shadingOuterRatio: 1.12,
-      shadingHighlightColor: 'rgba(255, 255, 255, 0.15)',
-      shadingMidColor: 'rgba(255, 255, 255, 0)',
-      shadingShadowColor: 'rgba(12, 28, 50, 0.16)',
-      shadingEdgeColor: 'rgba(8, 18, 36, 0.4)',
-      rimStrokeColor: 'rgba(255, 255, 255, 0.18)',
-      rimStrokeWidth: 1,
-      pinHorizonMarginRad: 0.04,
-      pinStrokeColor: '#260b02',
-      pinStrokeWidth: 3.4,
-      pinAnchorXPercent: -50,
-      pinAnchorYPercent: -93,
-      pinZBase: 10
+    /* -----------------------------------------------------------------------
+     * 1. PURE SVG PRIMITIVE ICONS (24x24 SPACE — ZERO NESTED <svg> TAGS)
+     * --------------------------------------------------------------------- */
+    const ICON_PRIMITIVES = {
+      // Holi: Color palette with vibrant dots
+      holi: `
+        <circle cx="12" cy="12" r="9.5" fill="#fdf2f8" stroke="#ec4899" stroke-width="1.5"/>
+        <circle cx="8.5" cy="9" r="2.2" fill="#ec4899"/>
+        <circle cx="14.5" cy="8.2" r="2" fill="#f59e0b"/>
+        <circle cx="16" cy="13.8" r="2.1" fill="#06b6d4"/>
+        <circle cx="9.2" cy="15.2" r="2" fill="#8b5cf6"/>
+      `,
+      // Lunar New Year: Chinese red lantern
+      lunar: `
+        <line x1="12" y1="2.5" x2="12" y2="5.5" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="8.5" y="5" width="7" height="2" rx="1" fill="#fbbf24"/>
+        <ellipse cx="12" cy="12.5" rx="6.5" ry="6" fill="#dc2626" stroke="#fbbf24" stroke-width="1.2"/>
+        <path d="M12 6.5v12M8.8 7.2c-1.3 2.8-1.3 7.8 0 10.6M15.2 7.2c1.3 2.8 1.3 7.8 0 10.6" stroke="#fbbf24" stroke-width="0.9" opacity="0.85"/>
+        <rect x="9" y="18" width="6" height="1.8" rx="0.9" fill="#fbbf24"/>
+        <line x1="12" y1="19.8" x2="12" y2="22.5" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round"/>
+      `,
+      // Oktoberfest: Ferris wheel
+      oktoberfest: `
+        <circle cx="12" cy="11" r="7.5" stroke="#38bdf8" stroke-width="1.8" fill="none"/>
+        <circle cx="12" cy="11" r="2" fill="#fbbf24"/>
+        <path d="M12 3.5v15M4.5 11h15M6.7 5.7l10.6 10.6M17.3 5.7L6.7 16.3" stroke="#bae6fd" stroke-width="1"/>
+        <path d="M8 21l4-8 4 8M6 21h12" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      `,
+      // Rio Carnival: Festive mask with colorful feathers
+      rio: `
+        <path d="M12 2.5c2 2.5 3 5 3 7.5H9c0-2.5 1-5 3-7.5z" fill="#10b981"/>
+        <path d="M6.5 4.5c2 1.8 3.2 3.8 3.5 5.5H6.2c-.5-1.8-.4-3.8.3-5.5z" fill="#facc15"/>
+        <path d="M17.5 4.5c-2 1.8-3.2 3.8-3.5 5.5h3.8c.5-1.8.4-3.8-.3-5.5z" fill="#06b6d4"/>
+        <path d="M4 12.5c0-2 2.5-3 5-2 1.2.5 2 1 3 1s1.8-.5 3-1c2.5-1 5 0 5 2 0 3.5-2.2 6-5.2 6-1.4 0-2.2-.7-2.8-1.6-.6.9-1.4 1.6-2.8 1.6C6.2 18.5 4 16 4 12.5z" fill="#10b981" stroke="#fde047" stroke-width="1.2"/>
+        <ellipse cx="8.8" cy="14" rx="1.8" ry="1.1" fill="#0f172a"/>
+        <ellipse cx="15.2" cy="14" rx="1.8" ry="1.1" fill="#0f172a"/>
+      `,
+      // Venice Carnival: Venetian masquerade mask
+      venice: `
+        <path d="M3 10.5C3 8.3 6 7.3 9 8.6c1.5.6 2.2 1.2 3 1.2s1.5-.6 3-1.2C18 7.3 21 8.3 21 10.5c0 4-2.5 7-6 7-1.6 0-2.5-.8-3-1.8-.5 1-1.4 1.8-3 1.8-3.5 0-6-3-6-7z" fill="#a855f7" stroke="#f5d0fe" stroke-width="1.3"/>
+        <ellipse cx="8.2" cy="12" rx="2.1" ry="1.3" fill="#0f172a"/>
+        <ellipse cx="15.8" cy="12" rx="2.1" ry="1.3" fill="#0f172a"/>
+        <path d="M12 7.5l1.3-3M12 7.5l-1.3-3" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round"/>
+      `,
+      // May 19: Crisp Turkish Crescent & Star (Ay-Yıldız)
+      may19: `
+        <circle cx="12" cy="12" r="10.2" fill="#e11d48"/>
+        <path d="M12.8 7.5a4.6 4.6 0 1 0 0 9 3.65 3.65 0 1 1 0-9z" fill="#ffffff"/>
+        <polygon points="15.4,9.8 16.05,11.35 17.7,11.5 16.45,12.6 16.82,14.2 15.4,13.35 13.98,14.2 14.35,12.6 13.1,11.5 14.75,11.35" fill="#ffffff"/>
+      `
     };
 
+    // Helper ONLY for HTML UI cards/modals outside the D3 map
+    function renderHtmlIcon(id, sizeClass = "w-6 h-6") {
+      return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none">${ICON_PRIMITIVES[id]}</svg>`;
+    }
+
+    /* -----------------------------------------------------------------------
+     * 2. BILINGUAL UI DICTIONARY (EN / TR)
+     * --------------------------------------------------------------------- */
+    const UI = {
+      en: {
+        navBrand: "Celebration Expedition",
+        navTagline: "The World Celebration Lights",
+        navMap: "Map",
+        navDest: "Destinations",
+        navAlmanac: "Almanac",
+        navProgress: (n) => `${n} / 6 Illuminated`,
+        navAcc: (p) => p === null ? "Accuracy: --" : `Accuracy: ${p}%`,
+        heroEyebrow: "Interactive Cultural Atlas",
+        heroTitleHtml: `Your Celebration <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-rose-400">Expedition</span>`,
+        heroSubtitle: "Select a destination on the world map to begin your exploration, complete vocabulary & grammar challenges, and illuminate the globe.",
+        stat1: "Explored",
+        stat2: "Facts",
+        stat3: "Accuracy",
+        mapTitle: "The World Celebration Lights",
+        mapHint: "Click any grey marker or pill label to start its mini-game and light up that country.",
+        mapHintDone: "All six regions are illuminated! Click any glowing marker to revisit its cultural fact.",
+        btnFinaleLabel: "View Finale",
+        mapReset: "Reset View",
+        mapLoading: "Loading World Atlas...",
+        mapFinaleBtn: "Finale",
+        destEyebrow: "Six Global Stops • 12-Minute World Tour",
+        destHeading: "Expedition Itinerary",
+        destSub: "Play each celebration's custom vocabulary or grammar mini-game directly from here.",
+        statusDone: "Illuminated",
+        statusTodo: "Not explored",
+        btnStart: "Play Mini-Game",
+        btnRevisit: "View Cultural Fact",
+        almanacEyebrow: "Cultural Almanac",
+        almanacHeading: "Unlocked Cultural Facts",
+        almanacSub: "Complete each destination's challenge to unlock its hidden cultural insight.",
+        lockedHint: (name) => `Complete ${name} to reveal this hidden cultural fact.`,
+        footerNote: "Six Celebrations. Six Cultures. One Connected World.",
+        btnClose: "Close",
+        correctTitle: "Spot on!",
+        wrongTitle: "Not quite — try again!",
+        btnNext: "Next",
+        btnUnlockFact: "Reveal Hidden Cultural Fact ✨",
+        factBadge: "Hidden Cultural Fact Revealed",
+        btnLightRegion: "Return to Map & Illuminate ✨",
+        btnBackMap: "Return to Map",
+        btnReplay: "Replay",
+        finaleQuote: "Six Celebrations. Six Cultures. One Connected World.",
+        finaleDesc: "Although celebrations differ across countries, they all bring people together in joy, tradition, and unity. You have illuminated the entire world!",
+        finaleStat1: "Illuminated",
+        finaleStat2: "Accuracy",
+        finaleStat3: "Rank",
+        finaleVault: "Unlocked Cultural Highlights",
+        btnFinaleReview: "Explore Lit Map",
+        btnFinaleReplay: "Play Again",
+        resetTitle: "Reset Expedition?",
+        resetDesc: "All illuminated regions, unlocked facts, and your score will be cleared.",
+        btnCancel: "Cancel",
+        btnReset: "Reset",
+        ranks: { none: "Novice Scout", mid: "Cultural Voyager", high: "Master Explorer" },
+        focusVocab: "Vocabulary",
+        focusGrammar: "Grammar",
+        // Mini-game specific instructions (UI only; target English sentences stay in English)
+        holiIntro: "Tap a word from the word bank below to complete the highlighted blank in the Holi festival passage.",
+        holiWordBank: "Word Bank",
+        holiHint: "Try another word that fits the meaning of this sentence!",
+        holiDone: "All 4 missing words restored! The colors of Holi are shining bright.",
+        lunarStage1Title: "Stage 1: Match each Situation with its Result",
+        lunarStage1Hint: "Tap a Situation on the left, then tap its matching Result on the right.",
+        lunarSituations: "Situations",
+        lunarResults: "Results",
+        lunarStage2Title: "Stage 2: Grammar Challenge (Therefore / Thus)",
+        lunarStage2Hint: "Choose the correct connector to complete the sentence.",
+        lunarWrongPair: "Not a match — read both ideas carefully and try again!",
+        oktIntro: "Sort all 6 words into the correct category. Drag & drop a word, or tap a word and then tap a category box.",
+        oktTray: "Words to Sort",
+        oktSelectedHint: (w) => `Selected "${w}" — now tap a category box below!`,
+        oktWrongCat: "Not quite that category — think about whether it belongs to Music/Performance or Art/Visual Culture!",
+        oktDone: "All 6 vocabulary words sorted accurately!",
+        rioStory: "The Rio Carnival parade is about to begin, but something is wrong. The music is ready, the performers are waiting, and the audience is excited. However, four clues have been left behind. Explore the four objects to figure out what is missing and get the parade moving again!",
+        rioPickObj: "Tap an object below to investigate its clue:",
+        rioBackScene: "← Back to Scene",
+        rioSolvedTag: "Recovered",
+        rioInvestigate: "Investigate",
+        rioRevealSub: "The parade can finally begin! You have recovered all four missing words.",
+        veniceIntro: "You are a Venetian mask designer's assistant. Complete each sentence with the right relative pronoun to paint the masks in vibrant carnival colours!",
+        venicePrompt: "Choose the correct relative pronoun:",
+        veniceNextMask: "Next Mask →",
+        venicePainted: "Magnifico! The mask is painted in carnival colours!",
+        may19Intro: "Celebrate May 19 Youth and Sports Day! Answer each sports vocabulary question to light up the stadium floodlights.",
+        may19Prompt: "Choose the correct word:"
+      },
+      tr: {
+        navBrand: "Kutlama Keşif Yolculuğu",
+        navTagline: "Dünya Kutlama Işıkları",
+        navMap: "Harita",
+        navDest: "Rotalar",
+        navAlmanac: "Kültür Almanağı",
+        navProgress: (n) => `${n} / 6 Aydınlatıldı`,
+        navAcc: (p) => p === null ? "Doğruluk: --" : `Doğruluk: %${p}`,
+        heroEyebrow: "İnteraktif Kültür Atlası",
+        heroTitleHtml: `Kutlama Keşif <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-rose-400">Yolculuğun</span>`,
+        heroSubtitle: "Keşfe başlamak, İngilizce kelime ve dilbilgisi mini oyunlarını tamamlamak ve dünyayı adım adım aydınlatmak için haritadan bir rota seç.",
+        stat1: "Keşfedilen",
+        stat2: "Bilgiler",
+        stat3: "Doğruluk",
+        mapTitle: "Dünya Kutlama Işıkları",
+        mapHint: "Mini oyunu başlatmak ve o ülkeyi aydınlatmak için haritadaki gri işaretlerden veya etiketlerden birine tıkla.",
+        mapHintDone: "Altı bölgenin tamamı aydınlandı! Kültürel bilgiyi tekrar okumak için parlayan işaretlere tıkla.",
+        btnFinaleLabel: "Finali Gör",
+        mapReset: "Görünümü Sıfırla",
+        mapLoading: "Dünya Atlası Yükleniyor...",
+        mapFinaleBtn: "Final",
+        destEyebrow: "Altı Küresel Durak • 12 Dakikalık Dünya Turu",
+        destHeading: "Keşif Rotası",
+        destSub: "Her kutlamanın özel kelime veya dilbilgisi mini oyununu doğrudan buradan başlat.",
+        statusDone: "Aydınlatıldı",
+        statusTodo: "Keşfedilmedi",
+        btnStart: "Mini Oyunu Başlat",
+        btnRevisit: "Kültürel Bilgiyi Gör",
+        almanacEyebrow: "Kültür Almanağı",
+        almanacHeading: "Açılan Kültürel Bilgiler",
+        almanacSub: "Gizli kültürel bilgileri açmak için her rotanın görevini tamamla.",
+        lockedHint: (name) => `Bu gizli kültürel bilgiyi açmak için ${name} görevini tamamla.`,
+        footerNote: "Altı Kutlama. Altı Kültür. Birbirine Bağlı Tek Bir Dünya.",
+        btnClose: "Kapat",
+        correctTitle: "Harika!",
+        wrongTitle: "Tam değil — tekrar dene!",
+        btnNext: "İleri",
+        btnUnlockFact: "Gizli Kültürel Bilgiyi Aç ✨",
+        factBadge: "Gizli Kültürel Bilgi Açıldı",
+        btnLightRegion: "Haritaya Dön ve Aydınlat ✨",
+        btnBackMap: "Haritaya Dön",
+        btnReplay: "Tekrarla",
+        finaleQuote: "Altı Kutlama. Altı Kültür. Birbirine Bağlı Tek Bir Dünya.",
+        finaleDesc: "Kutlamalar ülkeden ülkeye farklılık gösterse de hepsi insanları neşe, gelenek ve birlik içinde bir araya getirir. Tüm dünyayı aydınlattın!",
+        finaleStat1: "Aydınlatılan",
+        finaleStat2: "Doğruluk",
+        finaleStat3: "Rütbe",
+        finaleVault: "Açılan Kültürel Bilgiler",
+        btnFinaleReview: "Aydınlanan Haritayı İncele",
+        btnFinaleReplay: "Tekrar Oyna",
+        resetTitle: "Keşfi Sıfırla?",
+        resetDesc: "Aydınlatılan tüm bölgeler, açılan bilgiler ve puanın sıfırlanacak.",
+        btnCancel: "Vazgeç",
+        btnReset: "Sıfırla",
+        ranks: { none: "Acemi İzci", mid: "Kültür Gezgini", high: "Usta Kaşif" },
+        focusVocab: "Kelime",
+        focusGrammar: "Dilbilgisi",
+        holiIntro: "Holi festivali metnindeki vurgulanmış boşluğu tamamlamak için aşağıdaki kelime bankasından doğru kelimeye dokun.",
+        holiWordBank: "Kelime Bankası",
+        holiHint: "Bu cümlenin anlamına uyan başka bir kelime dene!",
+        holiDone: "4 eksik kelimenin tamamı bulundu! Holi'nin renkleri parlıyor.",
+        lunarStage1Title: "1. Aşama: Durumları (Situation) Sonuçlarıyla (Result) Eşleştir",
+        lunarStage1Hint: "Soldan bir Durum seç, ardından sağdan eşleşen Sonuca dokun.",
+        lunarSituations: "Durumlar (Situations)",
+        lunarResults: "Sonuçlar (Results)",
+        lunarStage2Title: "2. Aşama: Dilbilgisi Görevi (Therefore / Thus)",
+        lunarStage2Hint: "Cümleyi tamamlamak için doğru bağlacı seç.",
+        lunarWrongPair: "Eşleşmedi — iki ifadeyi dikkatlice okuyup tekrar dene!",
+        oktIntro: "6 kelimeyi doğru kategoriye ayır. Kelimeyi sürükleyip bırakabilir veya önce kelimeye sonra kategori kutusuna dokunabilirsin.",
+        oktTray: "Sınıflandırılacak Kelimeler",
+        oktSelectedHint: (w) => `"${w}" seçildi — şimdi aşağıdaki bir kategori kutusuna dokun!`,
+        oktWrongCat: "Bu kategori değil — Müzik/Performans mı yoksa Sanat/Görsel Kültür mü olduğunu düşün!",
+        oktDone: "6 kelimenin tamamı doğru kategorilere ayrıldı!",
+        rioStory: "Rio Karnavalı geçit töreni başlamak üzere ama bir sorun var. Müzik hazır, sanatçılar bekliyor ve seyirciler çok heyecanlı. Ancak geride dört ipucu bırakılmış. Eksik kelimeleri bulup geçidi başlatmak için dört nesneyi incele!",
+        rioPickObj: "İpucunu incelemek için aşağıdaki bir nesneye dokun:",
+        rioBackScene: "← Sahneye Dön",
+        rioSolvedTag: "Bulundu",
+        rioInvestigate: "İncele",
+        rioRevealSub: "Geçit töreni nihayet başlayabilir! Dört eksik kelimenin tamamını kurtardın.",
+        veniceIntro: "Bir Venedik maske tasarımcısının yardımcısısın. Maskeleri canlı karnaval renklerine boyamak için cümleleri doğru ilgi zamiriyle (relative pronoun) tamamla!",
+        venicePrompt: "Doğru ilgi zamirini seç:",
+        veniceNextMask: "Sonraki Maske →",
+        venicePainted: "Harika! Maske canlı karnaval renklerine büründü!",
+        may19Intro: "19 Mayıs Gençlik ve Spor Bayramı'nı kutla! Stadyum projektörlerini yakmak için spor kelimeleri sorularını doğru cevapla.",
+        may19Prompt: "Doğru kelimeyi seç:"
+      }
+    };
+
+    /* -----------------------------------------------------------------------
+     * 3. SIX DESTINATIONS (METADATA + CULTURAL FACTS)
+     * --------------------------------------------------------------------- */
     const DESTINATIONS = [
       {
-        id: 1,
-        code: '01',
-        emoji: '🎨',
-        festival: 'Holi',
-        city: 'Mathura',
-        country: 'India',
-        regionLabel: 'Mathura, India',
-        lat: 27.4924,
-        lng: 77.6737,
-        summary: 'Known worldwide as the Festival of Colors, Holi welcomes the arrival of spring and celebrates the triumph of good over evil. Streets in Mathura and across India fill with vibrant colored powders called gulal, lively folk music, and joyful community gatherings.',
-        traditions: [
-          'Lighting symbolic bonfires (Holika Dahan) on the evening before the main festival.',
-          'Throwing bright colored powders and water with family, friends, and neighbors.',
-          'Sharing festive sweets such as gujiya and spiced milk drinks like thandai.'
-        ],
-        challenge: {
-          question: 'Which season does Holi traditionally welcome in India?',
-          options: ['Winter', 'Spring', 'Autumn'],
-          correctIndex: 1
+        id: "holi",
+        num: "01",
+        coords: [78.96, 21.5],
+        isoIds: ["356"],
+        labelOffset: { dx: 0, dy: 42 },
+        color: "#ec4899",
+        focus: "vocab",
+        gameTitle: { en: "The Missing Words", tr: "The Missing Words (Eksik Kelimeler)" },
+        name: { en: "Holi", tr: "Holi" },
+        country: { en: "India", tr: "Hindistan" },
+        hook: {
+          en: "Fill in the blanks with cultural celebration vocabulary.",
+          tr: "Kültürel kutlama kelimeleriyle boşlukları doldur."
         },
-        culturalFact: 'In Mathura and nearby towns, Holi festivities can last for more than a week, turning historic streets and courtyards into a vibrant celebration of color, song, and community unity.'
+        fact: {
+          en: "In a town near Mathura, India, people celebrate 'Lathmar Holi,' where women playfully chase men with wooden sticks while the men hide behind padded shields—and any man who gets caught has to dance for the crowd! Plus, shouting 'Bura na mano, Holi hai!' ('Don't get mad, it's Holi!') works as an unofficial free pass to splash even your boss or teacher with water and colour.",
+          tr: "Hindistan'ın Mathura yakınlarındaki bir kasabada 'Lathmar Holi' kutlanır: Kadınlar tahta sopalarla erkekleri şakacıktan kovalar, erkekler ise kalkanların arkasına saklanır—yakalananlar kalabalığa dans etmek zorunda kalır! Üstelik 'Bura na mano, Holi hai!' ('Kızma, bugün Holi!') diye bağırmak, öğretmenini ya da patronunu bile su ve boyayla ıslatmak için gayriresmî bir dokunulmazlık sayılır."
+        }
       },
       {
-        id: 2,
-        code: '02',
-        emoji: '🏮',
-        festival: 'Lunar New Year',
-        city: 'Beijing',
-        country: 'East & Southeast Asia',
-        regionLabel: 'Beijing, China (East & Southeast Asia)',
-        lat: 39.9042,
-        lng: 116.4074,
-        summary: 'Celebrated across China and much of East and Southeast Asia, Lunar New Year marks the start of a new year on the traditional lunisolar calendar. Families gather for reunion dinners, decorate doorways in red and gold, and wish one another good fortune.',
-        traditions: [
-          'Hanging glowing red lanterns and auspicious spring couplets on homes.',
-          'Watching energetic lion and dragon dances in temple fairs and street parades.',
-          'Exchanging red envelopes (hongbao) symbolizing luck, health, and blessings.'
-        ],
-        challenge: {
-          question: 'Which color is traditionally associated with good luck and protection during Lunar New Year?',
-          options: ['Red', 'Grey', 'Dark Blue'],
-          correctIndex: 0
+        id: "lunar",
+        num: "02",
+        coords: [108.5, 32.5],
+        isoIds: ["156", "410", "704", "392", "764", "458", "360", "608"],
+        labelOffset: { dx: 92, dy: 34 },
+        color: "#ef4444",
+        focus: "grammar",
+        gameTitle: { en: "Cultural Connections", tr: "Cultural Connections (Kültürel Bağlar)" },
+        name: { en: "Lunar New Year", tr: "Ay Yeni Yılı" },
+        country: { en: "China • East & Southeast Asia", tr: "Çin • Doğu ve Güneydoğu Asya" },
+        hook: {
+          en: "Match situations with results and master Therefore / Thus.",
+          tr: "Durumları sonuçlarla eşleştir ve Therefore / Thus yapısını kullan."
         },
-        culturalFact: 'Celebrations continue for 15 days and conclude with the Lantern Festival, when families illuminate the night sky beneath the first full moon of the lunar year.'
+        fact: {
+          en: "On the first day of Lunar New Year, many families strictly ban washing your hair, sweeping the floor, or taking out the trash! Why? In Mandarin, the word for 'hair' (fā) sounds just like the word for 'wealth'—so washing your hair or sweeping on Day 1 is jokingly believed to wash or sweep away your entire year's luck and money!",
+          tr: "Ay Yeni Yılı'nın ilk gününde birçok ailede saç yıkamak, yerleri süpürmek ve hatta çöp atmak resmen yasaktır! Sebebi çok ilginç: Çincede 'saç' kelimesi (fā) ile 'zenginlik' kelimesi neredeyse aynı okunur; bu yüzden ilk gün saçını yıkarsan ya da evi süpürürsen tüm yılın şansını ve parasını lavabodan akıtıp çöpe attığına inanılır!"
+        }
       },
       {
-        id: 3,
-        code: '03',
-        emoji: '🎡',
-        festival: 'Oktoberfest',
-        city: 'Munich',
-        country: 'Germany',
-        regionLabel: 'Munich, Germany',
-        lat: 48.1351,
-        lng: 11.5820,
-        summary: 'Held annually on Munich’s Theresienwiese fairgrounds, Oktoberfest is the world’s largest folk festival. Visitors from around the globe come together to experience Bavarian brass bands, colorful costume parades, Ferris wheels, and regional cuisine.',
-        traditions: [
-          'Wearing traditional Bavarian clothing including Lederhosen and Dirndls.',
-          'Listening to live folk music inside grand decorated festival tents.',
-          'Enjoying regional favorites like giant pretzels (Brezn) and gingerbread hearts.'
-        ],
-        challenge: {
-          question: 'What event in 1810 inspired the very first Oktoberfest in Munich?',
-          options: ['A royal wedding celebration', 'The opening of a museum', 'A winter harvest market'],
-          correctIndex: 0
+        id: "oktoberfest",
+        num: "03",
+        coords: [10.4, 51.8],
+        isoIds: ["276"],
+        labelOffset: { dx: -95, dy: -38 },
+        color: "#38bdf8",
+        focus: "vocab",
+        gameTitle: { en: "The Vocabulary Sorter", tr: "The Vocabulary Sorter (Kelime Sınıflandırıcı)" },
+        name: { en: "Oktoberfest", tr: "Oktoberfest" },
+        country: { en: "Germany", tr: "Almanya" },
+        hook: {
+          en: "Categorise music, performance, and visual art vocabulary.",
+          tr: "Müzik, performans ve görsel sanat kelimelerini sınıflandır."
         },
-        culturalFact: 'Despite its name, Oktoberfest actually begins in mid-September so visitors can enjoy milder autumn weather before concluding on the first Sunday of October.'
+        fact: {
+          en: "Despite its name, most of Oktoberfest actually happens in September because the weather is warmer! Even weirder: in 1896, a 17-year-old Albert Einstein worked at Oktoberfest screwing in lightbulbs inside one of the tents. And every year, the festival's legendary Lost & Found collects hilariously bizarre forgotten items—including Viking helmets, brass tubas, crutches, and sets of false teeth!",
+          tr: "Adı 'Oktoberfest' (Ekim Festivali) olsa da hava daha sıcak olduğu için festivalin büyük bölümü aslında Eylül ayında yapılır! Daha da şaşırtıcısı: 1896'da 17 yaşındaki Albert Einstein festival çadırlarından birinde ampul takarak çalışmıştır. Ayrıca festivalin efsanevi Kayıp Eşya Bürosu'nda her yıl Viking miğferleri, dev tubalar, koltuk değnekleri ve hatta takma dişler bulunur!"
+        }
       },
       {
-        id: 4,
-        code: '04',
-        emoji: '🎭',
-        festival: 'Rio Carnival',
-        city: 'Rio de Janeiro',
-        country: 'Brazil',
-        regionLabel: 'Rio de Janeiro, Brazil',
-        lat: -22.9068,
-        lng: -43.1729,
-        summary: 'Rio Carnival transforms Rio de Janeiro into a dazzling stage of samba rhythms, towering floats, and creative costumes. Neighborhood samba schools prepare all year to perform vibrant musical stories celebrating Brazilian heritage and unity.',
-        traditions: [
-          'Parading through the iconic Sambadrome with thousands of dancers and drummers.',
-          'Joining lively open-air neighborhood street parties known as blocos.',
-          'Celebrating Afro-Brazilian musical roots through powerful percussion ensembles.'
-        ],
-        challenge: {
-          question: 'What is the name of the famous venue where Rio’s main samba parades take place?',
-          options: ['The Sambadrome', 'The Grand Canal', 'St. Mark’s Square'],
-          correctIndex: 0
+        id: "rio",
+        num: "04",
+        coords: [-43.2, -22.9],
+        isoIds: ["076"],
+        labelOffset: { dx: 0, dy: 42 },
+        color: "#10b981",
+        focus: "vocab",
+        gameTitle: { en: "The Missing Rhythm", tr: "The Missing Rhythm (Kayıp Ritim)" },
+        name: { en: "Rio Carnival", tr: "Rio Karnavalı" },
+        country: { en: "Brazil", tr: "Brezilya" },
+        hook: {
+          en: "Explore four carnival objects to recover the missing rhythm.",
+          tr: "Kayıp ritmi geri getirmek için dört karnaval nesnesini incele."
         },
-        culturalFact: 'A single top samba school can feature more than 3,000 performers, and every parade is judged on rhythm, choreography, float artistry, and storytelling.'
+        fact: {
+          en: "Rio Carnival officially begins when the Mayor hands a giant golden key to the city over to a jolly fictional monarch named 'King Momo,' who is crowned ruler of Rio for five days of non-stop partying! Meanwhile, Sambadrome judges are hilariously strict: a samba school can lose championship points if a single feather drops off a costume or if their parade runs even one minute late.",
+          tr: "Rio Karnavalı, belediye başkanının şehrin dev altın anahtarını 'Kral Momo' adlı neşeli ve kurgusal bir krala teslim etmesiyle başlar; böylece şehir beş günlüğüne resmen eğlence kralına devredilir! Öte yandan Sambadrome jürisi aşırı katıdır: Bir samba okulu geçidi sadece bir dakika geç bitirirse ya da bir kostümden yere tek bir tüy düşerse şampiyonluk puanı kırılır."
+        }
       },
       {
-        id: 5,
-        code: '05',
-        emoji: '🎭',
-        festival: 'Venice Carnival',
-        city: 'Venice',
-        country: 'Italy',
-        regionLabel: 'Venice, Italy',
-        lat: 45.4408,
-        lng: 12.3155,
-        summary: 'Dating back to the Middle Ages, the Venice Carnival (Carnevale di Venezia) fills Venice’s canals and historic squares with theater, music, and artistry. St. Mark’s Square becomes an open-air gallery of handcrafted masks and period costumes.',
-        traditions: [
-          'Wearing handcrafted Venetian masks such as the Bauta, Colombina, and Volto.',
-          'Watching the dramatic Flight of the Angel from St. Mark’s bell tower.',
-          'Enjoying decorated gondola parades gliding along the Grand Canal.'
-        ],
-        challenge: {
-          question: 'What iconic handcrafted item is the Venice Carnival most famous for worldwide?',
-          options: ['Venetian masks', 'Paper lanterns', 'Wooden shoes'],
-          correctIndex: 0
+        id: "venice",
+        num: "05",
+        coords: [12.5, 42.5],
+        isoIds: ["380"],
+        labelOffset: { dx: -95, dy: 34 },
+        color: "#a855f7",
+        focus: "grammar",
+        gameTitle: { en: "The Mask Designer", tr: "The Mask Designer (Maske Tasarımcısı)" },
+        name: { en: "Venice Carnival", tr: "Venedik Karnavalı" },
+        country: { en: "Italy", tr: "İtalya" },
+        hook: {
+          en: "Complete relative clauses to paint ornate Venetian masks.",
+          tr: "Süslü Venedik maskelerini boyamak için relative clause cümlelerini tamamla."
         },
-        culturalFact: 'Historically, masks allowed Venetian citizens from every social class to celebrate side by side as equals, temporarily erasing social boundaries during the festival.'
+        fact: {
+          en: "Centuries ago, Venetians loved wearing masks so much that they wore them for nearly six months a year—even while grocery shopping! The government eventually had to pass laws banning masks at night because people used them to dodge debts. And that iconic long-beaked 'Plague Doctor' mask? Doctors originally stuffed the giant beak with lavender and mint like a 17th-century air freshener!",
+          tr: "Yüzyıllar önce Venedikliler maske takmayı o kadar çok sevdi ki yılın neredeyse altı ayı—pazar alışverişinde bile—maskeyle dolaşır oldular! Borçlarından kaçmak için maske takanlar yüzünden hükümet sonunda geceleri maske yasağı getirmek zorunda kaldı. O meşhur uzun gagalı 'Veba Doktoru' maskesinin içine ise doktorlar kötü kokuları engellemek için lavanta ve nane doldururdu; yani tarihin ilk oda spreyi gibiydi!"
+        }
       },
       {
-        id: 6,
-        code: '06',
-        emoji: '🇹🇷',
-        festival: 'May 19',
-        city: 'Giresun',
-        country: 'Türkiye',
-        regionLabel: 'Giresun, Türkiye',
-        lat: 40.9128,
-        lng: 38.3895,
-        summary: 'The Commemoration of Atatürk, Youth and Sports Day celebrates May 19, 1919, marking the beginning of the Turkish War of Independence. Along the Black Sea coast in Giresun and across Türkiye, communities gather for energetic youth parades, sports events, and seaside festivities.',
-        traditions: [
-          'Organizing youth marches, gymnastics displays, athletic races, and traditional folk dances.',
-          'Holding festive evening torchlight processions (fener alayı) filled with flags and songs.',
-          'Celebrating community spirit through concerts, coastal activities, and school ceremonies.'
-        ],
-        challenge: {
-          question: 'Who did Mustafa Kemal Atatürk dedicate the May 19 national celebration to?',
-          options: ['The youth', 'Merchants', 'Explorers'],
-          correctIndex: 0
+        id: "may19",
+        num: "06",
+        coords: [34.5, 39.2],
+        isoIds: ["792"],
+        labelOffset: { dx: 85, dy: -32 },
+        color: "#f43f5e",
+        focus: "vocab",
+        gameTitle: { en: "The Sports Vocabulary Challenge", tr: "The Sports Vocabulary Challenge (Spor Kelimeleri)" },
+        name: { en: "May 19", tr: "19 Mayıs" },
+        country: { en: "Türkiye", tr: "Türkiye" },
+        hook: {
+          en: "Light up the stadium by mastering sports & competition words.",
+          tr: "Spor ve yarışma kelimelerini doğru seçerek stadyumu aydınlat."
         },
-        culturalFact: 'Because May 19, 1919 marked the rebirth of the nation, Mustafa Kemal Atatürk famously chose May 19 as his own symbolic birthday.'
+        fact: {
+          en: "Because Atatürk's exact birth date was never recorded, when officials asked for his birthday, he famously picked May 19 as his own symbolic birthday! Even more surprising: the melody of Türkiye's iconic May 19 Youth March ('Dağ Başını Duman Almış') actually came from a cheerful Swedish folk song about three humming girls, which gymnastics teacher Selim Sırrı Tarcan heard in Sweden in 1909!",
+          tr: "Atatürk'ün kesin doğum günü kayıtlarda yer almadığı için, doğum tarihi sorulduğunda 19 Mayıs'ı kendi sembolik doğum günü olarak seçmiştir! Daha da şaşırtıcı bir detay: 19 Mayıs'ın simgesi olan 'Dağ Başını Duman Almış' (Gençlik Marşı) melodisi, aslında beden eğitimi öğretmeni Selim Sırrı Tarcan'ın 1909'da İsveç'te duyup getirdiği, 'üç neşeli kız' hakkındaki kıpır kıpır bir İsveç halk şarkısından uyarlanmıştır!"
+        }
       }
     ];
 
-    const globeView = document.getElementById('globe-view');
-    const detailView = document.getElementById('detail-view');
-    const finalView = document.getElementById('final-view');
-    const container = document.getElementById('globe-element');
-    const canvas = document.getElementById('globe-canvas');
-    const pinLayer = document.getElementById('pin-layer');
-    const ctx = canvas.getContext('2d');
-    const finalePill = document.getElementById('finale-pill');
-
-    const topBackBtn = document.getElementById('top-back-btn');
-    const detailProgress = document.getElementById('detail-progress');
-    const detailCode = document.getElementById('detail-code');
-    const detailStatus = document.getElementById('detail-status');
-    const detailTitle = document.getElementById('detail-title');
-    const detailLocation = document.getElementById('detail-location');
-    const detailSummary = document.getElementById('detail-summary');
-    const detailTraditions = document.getElementById('detail-traditions');
-    const challengeQuestion = document.getElementById('challenge-question');
-    const challengeOptions = document.getElementById('challenge-options');
-    const challengeFeedback = document.getElementById('challenge-feedback');
-    const factCard = document.getElementById('fact-card');
-    const factText = document.getElementById('fact-text');
-    const bottomActionBtn = document.getElementById('bottom-action-btn');
-
-    const finalList = document.getElementById('final-list');
-    const finalBackBtn = document.getElementById('final-back-btn');
-    const finalRestartBtn = document.getElementById('final-restart-btn');
-
-    const completedIds = new Set();
-    const pinButtons = new Map();
+    /* -----------------------------------------------------------------------
+     * 4. STATE & LOCALSTORAGE
+     * --------------------------------------------------------------------- */
+    const STORAGE_KEY = "celebration_expedition_v3";
 
     const state = {
-      activeView: 'globe',
-      activeDestination: null,
-      width: 0,
-      height: 0,
-      centerX: 0,
-      centerY: 0,
-      radius: 0,
-      lambda: CONFIG.initialLambda,
-      phi: CONFIG.initialPhi,
-      velocityLambda: 0,
-      velocityPhi: 0,
-      isDragging: false,
-      lastPointerX: 0,
-      lastPointerY: 0,
-      hoveredPinId: null,
-      lastFrameTime: 0,
-      landGeoJson: null
+      lang: "en",
+      sound: true,
+      completedIds: new Set(),
+      answeredQuestions: {},
+      activeDestId: null,
+      activeQIndex: 0,
+      wrongAttempted: false,
+      solved: false,
+      pendingUnlockId: null,
+      finaleAutoShown: false
     };
 
-    const projection = d3.geoOrthographic()
-      .clipAngle(CONFIG.clipAngleDeg)
-      .precision(CONFIG.geoPrecision);
-
-    const pathGenerator = d3.geoPath(projection, ctx);
-
-    function clamp(value, min, max) {
-      return Math.max(min, Math.min(max, value));
-    }
-
-    function normalizeAngle(deg) {
-      return ((deg + 180) % 360 + 360) % 360 - 180;
-    }
-
-    function isAllCompleted() {
-      return completedIds.size === DESTINATIONS.length;
-    }
-
-    function createPinButtons() {
-      DESTINATIONS.forEach(dest => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'pin-btn';
-        btn.setAttribute('aria-label', `${dest.festival} - ${dest.city}`);
-        btn.innerHTML = `
-          <span class="pin-pulse"></span>
-          <svg class="pin-svg" viewBox="0 0 40 52" xmlns="http://www.w3.org/2000/svg">
-            <path
-              fill-rule="evenodd"
-              fill="currentColor"
-              stroke="${CONFIG.pinStrokeColor}"
-              stroke-width="${CONFIG.pinStrokeWidth}"
-              stroke-linejoin="round"
-              d="M20 4 C10.6 4 3 11.6 3 21 C3 32.5 16.5 44.5 20 48.5 C23.5 44.5 37 32.5 37 21 C37 11.6 29.4 4 20 4 Z M20 12 A9 9 0 1 0 20 30 A9 9 0 1 0 20 12 Z"
-            />
-          </svg>
-        `;
-
-        btn.addEventListener('pointerdown', event => {
-          event.stopPropagation();
-        });
-
-        btn.addEventListener('mouseenter', () => {
-          state.hoveredPinId = dest.id;
-        });
-
-        btn.addEventListener('mouseleave', () => {
-          if (state.hoveredPinId === dest.id) {
-            state.hoveredPinId = null;
-          }
-        });
-
-        btn.addEventListener('click', event => {
-          event.stopPropagation();
-          openDestinationPage(dest);
-        });
-
-        pinLayer.appendChild(btn);
-        pinButtons.set(dest.id, btn);
-      });
-    }
-
-    function updatePinPositions() {
-      const viewCenter = [-state.lambda, -state.phi];
-      const maxVisibleRad = Math.PI / 2 - CONFIG.pinHorizonMarginRad;
-
-      DESTINATIONS.forEach(dest => {
-        const btn = pinButtons.get(dest.id);
-        const angularDistance = d3.geoDistance([dest.lng, dest.lat], viewCenter);
-        const isDone = completedIds.has(dest.id);
-        btn.classList.toggle('completed', isDone);
-
-        if (angularDistance >= maxVisibleRad) {
-          btn.classList.remove('visible');
-          return;
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state.lang = "en";
+        if (typeof parsed.sound === "boolean") state.sound = parsed.sound;
+        if (Array.isArray(parsed.completedIds)) state.completedIds = new Set(parsed.completedIds);
+        if (parsed.answeredQuestions && typeof parsed.answeredQuestions === "object") {
+          state.answeredQuestions = parsed.answeredQuestions;
         }
+        if (typeof parsed.finaleAutoShown === "boolean") state.finaleAutoShown = parsed.finaleAutoShown;
+      } catch (e) {}
+    }
 
-        const projected = projection([dest.lng, dest.lat]);
-        if (!projected) {
-          btn.classList.remove('visible');
-          return;
-        }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          lang: state.lang,
+          sound: state.sound,
+          completedIds: Array.from(state.completedIds),
+          answeredQuestions: state.answeredQuestions,
+          finaleAutoShown: state.finaleAutoShown
+        }));
+      } catch (e) {}
+    }
 
-        btn.classList.add('visible');
-        btn.style.transform = `translate3d(${projected[0]}px, ${projected[1]}px, 0) translate(${CONFIG.pinAnchorXPercent}%, ${CONFIG.pinAnchorYPercent}%)`;
-        btn.style.zIndex = String(CONFIG.pinZBase + Math.round(projected[1]));
+    function t(key) { return UI[state.lang][key]; }
+
+    function getAccuracy() {
+      const vals = Object.values(state.answeredQuestions);
+      if (vals.length === 0) return null;
+      return Math.round((vals.filter(Boolean).length / vals.length) * 100);
+    }
+
+    function getRankLabel() {
+      const c = state.completedIds.size;
+      const a = getAccuracy() ?? 0;
+      if (c === 0) return t("ranks").none;
+      if (c === 6 && a >= 80) return t("ranks").high;
+      if (c >= 3) return t("ranks").mid;
+      return t("ranks").none;
+    }
+
+    /* -----------------------------------------------------------------------
+     * 5. WEB AUDIO SOUND EFFECTS
+     * --------------------------------------------------------------------- */
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!state.sound) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.14, type = "sine", vol = 0.065, delay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + delay + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + dur + 0.02);
+      } catch (e) {}
+    }
+
+    const SFX = {
+      click: () => playTone(520, 0.07, "sine", 0.045),
+      correct: () => {
+        playTone(587.33, 0.14, "triangle", 0.075, 0);
+        playTone(880, 0.22, "triangle", 0.085, 0.08);
+      },
+      wrong: () => {
+        playTone(250, 0.15, "sine", 0.055, 0);
+        playTone(215, 0.18, "sine", 0.05, 0.09);
+      },
+      fact: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.25, "triangle", 0.065, i * 0.075)),
+      illuminate: () => [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => playTone(f, 0.34, "sine", 0.07, i * 0.06)),
+      finale: () => [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5].forEach((f, i) => playTone(f, 0.44, "triangle", 0.075, i * 0.1))
+    };
+
+    /* -----------------------------------------------------------------------
+     * 6. D3.JS + TOPOJSON NATURAL EARTH WORLD MAP (ZERO NESTED SVGs, ZERO HOVER JUMP)
+     * --------------------------------------------------------------------- */
+    const MAP_W = 1100;
+    const MAP_H = 560;
+    let mapSvg, mapRootGroup, mapZoomBehavior, projection, pathGen;
+    let countriesGeo = null;
+    let currentTransform = d3.zoomIdentity;
+
+    const isoToDest = {};
+    DESTINATIONS.forEach(d => d.isoIds.forEach(code => { isoToDest[code] = d; }));
+
+    async function initWorldMap() {
+      mapSvg = d3.select("#world-map-svg")
+        .attr("viewBox", `0 0 ${MAP_W} ${MAP_H}`)
+        .attr("preserveAspectRatio", "xMidYMid meet");
+
+      const defs = mapSvg.append("defs");
+
+      const aurora = defs.append("radialGradient")
+        .attr("id", "full-world-aurora")
+        .attr("cx", "50%").attr("cy", "48%").attr("r", "56%");
+      aurora.append("stop").attr("offset", "0%").attr("stop-color", "#fde047").attr("stop-opacity", 0.26);
+      aurora.append("stop").attr("offset", "55%").attr("stop-color", "#f59e0b").attr("stop-opacity", 0.12);
+      aurora.append("stop").attr("offset", "100%").attr("stop-color", "#080d1a").attr("stop-opacity", 0);
+
+      DESTINATIONS.forEach(d => {
+        const rg = defs.append("radialGradient")
+          .attr("id", `bloom-${d.id}`)
+          .attr("cx", "50%").attr("cy", "50%").attr("r", "50%");
+        rg.append("stop").attr("offset", "0%").attr("stop-color", d.color).attr("stop-opacity", 0.65);
+        rg.append("stop").attr("offset", "45%").attr("stop-color", d.color).attr("stop-opacity", 0.22);
+        rg.append("stop").attr("offset", "100%").attr("stop-color", d.color).attr("stop-opacity", 0);
       });
-    }
 
-    function showView(viewName) {
-      state.activeView = viewName;
-      globeView.classList.toggle('active', viewName === 'globe');
-      detailView.classList.toggle('active', viewName === 'detail');
-      finalView.classList.toggle('active', viewName === 'final');
+      const glowFilter = defs.append("filter")
+        .attr("id", "marker-glow")
+        .attr("x", "-50%").attr("y", "-50%").attr("width", "200%").attr("height", "200%");
+      glowFilter.append("feGaussianBlur").attr("stdDeviation", "3.2").attr("result", "blur");
+      const feMerge = glowFilter.append("feMerge");
+      feMerge.append("feMergeNode").attr("in", "blur");
+      feMerge.append("feMergeNode").attr("in", "SourceGraphic");
 
-      if (viewName === 'globe') {
-        state.hoveredPinId = null;
-        finalePill.classList.toggle('visible', isAllCompleted());
-        resizeCanvas();
-      }
+      mapRootGroup = mapSvg.append("g").attr("id", "map-zoom-root");
 
-      if (viewName === 'detail') {
-        detailView.scrollTop = 0;
-      }
+      mapRootGroup.append("rect")
+        .attr("id", "aurora-backdrop")
+        .attr("x", 0).attr("y", 0).attr("width", MAP_W).attr("height", MAP_H)
+        .attr("fill", "url(#full-world-aurora)")
+        .attr("opacity", 0)
+        .style("transition", "opacity 1.2s ease");
 
-      if (viewName === 'final') {
-        renderFinalBadges();
-        finalView.scrollTop = 0;
-      }
-    }
+      mapRootGroup.append("g").attr("id", "layer-graticule");
+      mapRootGroup.append("g").attr("id", "layer-countries");
+      mapRootGroup.append("g").attr("id", "layer-blooms").attr("pointer-events", "none");
+      mapRootGroup.append("g").attr("id", "layer-arcs").attr("pointer-events", "none");
+      mapRootGroup.append("g").attr("id", "layer-ripples").attr("pointer-events", "none");
+      mapRootGroup.append("g").attr("id", "layer-markers");
 
-    function resizeCanvas() {
-      const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.maxDpr);
-      state.width = container.clientWidth;
-      state.height = container.clientHeight;
-      state.centerX = state.width / 2;
-      state.centerY = state.height / 2;
-      state.radius = Math.min(state.width, state.height) * CONFIG.globeRadiusRatio;
-
-      canvas.width = Math.round(state.width * dpr);
-      canvas.height = Math.round(state.height * dpr);
-      canvas.style.width = `${state.width}px`;
-      canvas.style.height = `${state.height}px`;
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      projection
-        .scale(state.radius)
-        .translate([state.centerX, state.centerY]);
-    }
-
-    function drawAtmosphere() {
-      const lit = isAllCompleted();
-      const glow = ctx.createRadialGradient(
-        state.centerX,
-        state.centerY,
-        state.radius * CONFIG.atmosphereInnerRatio,
-        state.centerX,
-        state.centerY,
-        state.radius * CONFIG.atmosphereOuterRatio
-      );
-      glow.addColorStop(0, lit ? CONFIG.litAtmosphereStartColor : CONFIG.atmosphereStartColor);
-      glow.addColorStop(1, lit ? CONFIG.litAtmosphereEndColor : CONFIG.atmosphereEndColor);
-
-      ctx.beginPath();
-      ctx.arc(state.centerX, state.centerY, state.radius * CONFIG.atmosphereOuterRatio, 0, Math.PI * 2);
-      ctx.fillStyle = glow;
-      ctx.fill();
-    }
-
-    function drawOcean() {
-      const lightX = state.centerX + state.radius * CONFIG.lightOffsetRatioX;
-      const lightY = state.centerY + state.radius * CONFIG.lightOffsetRatioY;
-
-      const oceanGradient = ctx.createRadialGradient(
-        lightX,
-        lightY,
-        state.radius * CONFIG.oceanGradientInnerRatio,
-        state.centerX,
-        state.centerY,
-        state.radius * CONFIG.oceanGradientOuterRatio
-      );
-      oceanGradient.addColorStop(0, CONFIG.oceanColorLight);
-      oceanGradient.addColorStop(0.55, CONFIG.oceanColorMid);
-      oceanGradient.addColorStop(1, CONFIG.oceanColorDeep);
-
-      ctx.fillStyle = oceanGradient;
-      ctx.fillRect(
-        state.centerX - state.radius,
-        state.centerY - state.radius,
-        state.radius * 2,
-        state.radius * 2
-      );
-    }
-
-    function drawLand() {
-      if (!state.landGeoJson) {
-        return;
-      }
-
-      ctx.beginPath();
-      pathGenerator(state.landGeoJson);
-      ctx.fillStyle = isAllCompleted() ? CONFIG.litLandFillColor : CONFIG.landFillColor;
-      ctx.fill();
-
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = CONFIG.coastStrokeWidth;
-      ctx.strokeStyle = CONFIG.coastStrokeColor;
-      ctx.stroke();
-    }
-
-    function drawSphereShading() {
-      const lightX = state.centerX + state.radius * CONFIG.lightOffsetRatioX;
-      const lightY = state.centerY + state.radius * CONFIG.lightOffsetRatioY;
-
-      const shading = ctx.createRadialGradient(
-        lightX,
-        lightY,
-        state.radius * CONFIG.shadingInnerRatio,
-        state.centerX,
-        state.centerY,
-        state.radius * CONFIG.shadingOuterRatio
-      );
-      shading.addColorStop(0, CONFIG.shadingHighlightColor);
-      shading.addColorStop(0.45, CONFIG.shadingMidColor);
-      shading.addColorStop(0.78, CONFIG.shadingShadowColor);
-      shading.addColorStop(1, CONFIG.shadingEdgeColor);
-
-      ctx.fillStyle = shading;
-      ctx.fillRect(
-        state.centerX - state.radius,
-        state.centerY - state.radius,
-        state.radius * 2,
-        state.radius * 2
-      );
-    }
-
-    function drawRim() {
-      ctx.beginPath();
-      ctx.arc(state.centerX, state.centerY, state.radius - CONFIG.rimStrokeWidth * 0.5, 0, Math.PI * 2);
-      ctx.strokeStyle = CONFIG.rimStrokeColor;
-      ctx.lineWidth = CONFIG.rimStrokeWidth;
-      ctx.stroke();
-    }
-
-    function updateDetailActionState() {
-      const allDone = isAllCompleted();
-      detailProgress.textContent = `${completedIds.size} / ${DESTINATIONS.length} Completed`;
-      bottomActionBtn.textContent = allDone ? 'Open Final Celebration Screen' : 'Return to World Map';
-      bottomActionBtn.classList.toggle('accent', allDone);
-    }
-
-    function handleAnswerClick(dest, optionIndex, buttonEl) {
-      if (completedIds.has(dest.id)) {
-        return;
-      }
-
-      if (optionIndex === dest.challenge.correctIndex) {
-        completedIds.add(dest.id);
-        buttonEl.classList.add('correct');
-        challengeOptions.querySelectorAll('.option-btn').forEach(btn => {
-          btn.disabled = true;
+      mapZoomBehavior = d3.zoom()
+        .scaleExtent([1, 4.5])
+        .translateExtent([[0, 0], [MAP_W, MAP_H]])
+        .on("zoom", (event) => {
+          currentTransform = event.transform;
+          mapRootGroup.attr("transform", currentTransform);
         });
 
-        detailStatus.textContent = 'Completed';
-        detailStatus.className = 'status-tag completed';
-        challengeFeedback.textContent = 'Challenge completed! This destination is now illuminated on your globe.';
-        challengeFeedback.className = 'success';
+      mapSvg.call(mapZoomBehavior);
 
-        factText.textContent = dest.culturalFact;
-        factCard.classList.add('revealed');
-        updateDetailActionState();
-      } else {
-        buttonEl.classList.add('wrong');
-        buttonEl.disabled = true;
-        challengeFeedback.textContent = 'Not quite — try another answer to unlock the hidden cultural fact.';
-        challengeFeedback.className = '';
+      try {
+        const worldTopo = await d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+        countriesGeo = topojson.feature(worldTopo, worldTopo.objects.countries);
+        // Remove Antarctica for a cleaner expedition view
+        countriesGeo.features = countriesGeo.features.filter(f => String(f.id) !== "010");
+
+        projection = d3.geoNaturalEarth1()
+          .fitExtent([[46, 44], [MAP_W - 46, MAP_H - 42]], countriesGeo);
+
+        pathGen = d3.geoPath().projection(projection);
+
+        mapRootGroup.select("#layer-graticule")
+          .append("path")
+          .datum(d3.geoGraticule10())
+          .attr("d", pathGen)
+          .attr("fill", "none")
+          .attr("stroke", "rgba(148, 163, 184, 0.11)")
+          .attr("stroke-width", 0.6)
+          .attr("stroke-dasharray", "2 4");
+
+        const tooltip = document.getElementById("map-tooltip");
+        const stageEl = document.getElementById("map-stage");
+
+        mapRootGroup.select("#layer-countries")
+          .selectAll("path")
+          .data(countriesGeo.features)
+          .join("path")
+          .attr("class", "country-path")
+          .attr("d", pathGen)
+          .on("mousemove", (event, d) => {
+            const name = d.properties && d.properties.name ? d.properties.name : "";
+            if (!name) return;
+            const rect = stageEl.getBoundingClientRect();
+            const x = Math.min(rect.width - 140, Math.max(12, event.clientX - rect.left + 14));
+            const y = Math.max(12, event.clientY - rect.top - 14);
+            tooltip.textContent = name;
+            tooltip.classList.remove("hidden");
+            tooltip.style.left = `${x}px`;
+            tooltip.style.top = `${y}px`;
+          })
+          .on("mouseleave", () => tooltip.classList.add("hidden"));
+
+        document.getElementById("map-loader").classList.add("hidden");
+        renderMapState();
+      } catch (err) {
+        document.getElementById("map-loading-text").textContent = "Unable to load map data. Please check your connection.";
       }
     }
 
-    function openDestinationPage(dest) {
-      state.activeDestination = dest;
-      const isDone = completedIds.has(dest.id);
+    function renderMapState() {
+      if (!projection || !countriesGeo) return;
+      const doneList = DESTINATIONS.filter(d => state.completedIds.has(d.id));
+      const allDone = doneList.length === DESTINATIONS.length;
 
-      detailCode.textContent = `Destination ${dest.code}`;
-      detailStatus.textContent = isDone ? 'Completed' : 'Not Explored';
-      detailStatus.className = `status-tag ${isDone ? 'completed' : 'pending'}`;
-      detailTitle.textContent = `${dest.emoji} ${dest.festival}`;
-      detailLocation.textContent = dest.regionLabel;
-      detailSummary.textContent = dest.summary;
+      // 1. Aurora full-world backdrop
+      mapRootGroup.select("#aurora-backdrop").attr("opacity", allDone ? 1 : 0);
 
-      detailTraditions.innerHTML = '';
-      dest.traditions.forEach(item => {
-        const li = document.createElement('li');
-        li.textContent = item;
-        detailTraditions.appendChild(li);
+      // 2. Illuminate real country polygons
+      mapRootGroup.select("#layer-countries")
+        .selectAll("path.country-path")
+        .attr("fill", d => {
+          const iso = String(d.id).padStart(3, "0");
+          const dest = isoToDest[iso];
+          if (dest && state.completedIds.has(dest.id)) return dest.color;
+          return allDone ? "#22324d" : "#182338";
+        })
+        .attr("fill-opacity", d => {
+          const iso = String(d.id).padStart(3, "0");
+          const dest = isoToDest[iso];
+          return (dest && state.completedIds.has(dest.id)) ? 0.72 : 1;
+        })
+        .attr("stroke", d => {
+          const iso = String(d.id).padStart(3, "0");
+          const dest = isoToDest[iso];
+          if (dest && state.completedIds.has(dest.id)) return "#ffffff";
+          return allDone ? "rgba(251, 191, 36, 0.35)" : "rgba(148, 163, 184, 0.22)";
+        })
+        .attr("stroke-width", d => {
+          const iso = String(d.id).padStart(3, "0");
+          const dest = isoToDest[iso];
+          return (dest && state.completedIds.has(dest.id)) ? 0.95 : 0.55;
+        });
+
+      // 3. Soft radial light blooms
+      const bloomsLayer = mapRootGroup.select("#layer-blooms");
+      bloomsLayer.selectAll("*").remove();
+      doneList.forEach(d => {
+        const [px, py] = projection(d.coords);
+        bloomsLayer.append("circle")
+          .attr("cx", px).attr("cy", py)
+          .attr("r", allDone ? 115 : 85)
+          .attr("fill", `url(#bloom-${d.id})`);
       });
 
-      challengeQuestion.textContent = dest.challenge.question;
-      challengeOptions.innerHTML = '';
-      challengeFeedback.textContent = isDone
-        ? 'Challenge completed! This destination is illuminated on your globe.'
-        : '';
-      challengeFeedback.className = isDone ? 'success' : '';
+      // 4. Curved golden great-circle arcs
+      const arcsLayer = mapRootGroup.select("#layer-arcs");
+      arcsLayer.selectAll("*").remove();
+      if (doneList.length >= 2) {
+        for (let i = 0; i < doneList.length - 1; i++) {
+          drawGeodesicArc(arcsLayer, doneList[i].coords, doneList[i + 1].coords, allDone ? 0.85 : 0.55);
+        }
+        if (allDone) {
+          drawGeodesicArc(arcsLayer, doneList[doneList.length - 1].coords, doneList[0].coords, 0.75);
+        }
+      }
 
-      dest.challenge.options.forEach((optionText, index) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'option-btn';
-        btn.textContent = optionText;
+      // 5. Six Interactive Markers using STRICT non-shifting hierarchy & pure SVG primitives
+      const markersLayer = mapRootGroup.select("#layer-markers");
+      markersLayer.selectAll("*").remove();
+
+      DESTINATIONS.forEach(d => {
+        const isDone = state.completedIds.has(d.id);
+        const [px, py] = projection(d.coords);
+        const lx = d.labelOffset.dx;
+        const ly = d.labelOffset.dy;
+
+        // Outer anchor: NEVER animate CSS transform on this element
+        const anchor = markersLayer.append("g")
+          .attr("class", "marker-anchor")
+          .attr("transform", `translate(${px}, ${py})`)
+          .attr("role", "button")
+          .attr("tabindex", 0)
+          .on("click", (event) => {
+            event.stopPropagation();
+            handleDestinationClick(d.id);
+          })
+          .on("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              handleDestinationClick(d.id);
+            }
+          });
+
+        // Leader line + Pill label
+        const labelGroup = anchor.append("g").attr("class", "marker-leader-and-label");
+        labelGroup.append("line")
+          .attr("x1", 0).attr("y1", 0)
+          .attr("x2", lx).attr("y2", ly)
+          .attr("stroke", isDone ? d.color : "rgba(148, 163, 184, 0.45)")
+          .attr("stroke-width", isDone ? 1.35 : 1)
+          .attr("stroke-dasharray", isDone ? "none" : "2.5 2.5");
+
+        const labelText = `${d.num} ${d.name[state.lang]}`;
+        const pillW = Math.max(88, labelText.length * 6.3 + 18);
+
+        labelGroup.append("rect")
+          .attr("class", "marker-label-pill")
+          .attr("x", lx - pillW / 2)
+          .attr("y", ly - 11)
+          .attr("width", pillW)
+          .attr("height", 22)
+          .attr("rx", 11)
+          .attr("fill", isDone ? "rgba(15, 23, 42, 0.94)" : "rgba(15, 23, 42, 0.85)")
+          .attr("stroke", isDone ? d.color : "rgba(148, 163, 184, 0.38)")
+          .attr("stroke-width", isDone ? 1.3 : 0.95)
+          .style("transition", "stroke 0.2s ease, fill 0.2s ease");
+
+        labelGroup.append("text")
+          .attr("class", "marker-label-text")
+          .attr("x", lx)
+          .attr("y", ly + 3.6)
+          .attr("text-anchor", "middle")
+          .attr("font-size", "10")
+          .attr("font-weight", "700")
+          .attr("fill", isDone ? "#ffffff" : "#cbd5e1")
+          .text(labelText);
+
+        // Inner hit group: Hover scale happens ONLY here around (0px, 0px)
+        const hitGroup = anchor.append("g").attr("class", "marker-hit-group");
+
+        // Animated pulse / glow ring centered at (0, 0)
+        hitGroup.append("circle")
+          .attr("cx", 0).attr("cy", 0)
+          .attr("r", isDone ? 20 : 14)
+          .attr("fill", "none")
+          .attr("stroke", isDone ? d.color : "#94a3b8")
+          .attr("stroke-width", isDone ? 2.2 : 1.5)
+          .attr("class", isDone ? "marker-glow-ring" : "marker-radar-ring");
+
+        // Crisp Marker Circle (r="14")
+        hitGroup.append("circle")
+          .attr("class", "marker-circle")
+          .attr("cx", 0).attr("cy", 0)
+          .attr("r", 14)
+          .attr("fill", isDone ? "#0f172a" : "#475569")
+          .attr("stroke", isDone ? d.color : "#94a3b8")
+          .attr("stroke-width", isDone ? 2.4 : 1.6)
+          .attr("filter", isDone ? "url(#marker-glow)" : null);
+
+        // Pure SVG primitives icon (24x24 scaled to 18x18 centered at 0,0) — NO nested <svg>
+        hitGroup.append("g")
+          .attr("class", "marker-icon")
+          .attr("transform", "translate(-9, -9) scale(0.75)")
+          .attr("opacity", isDone ? 1 : 0.9)
+          .html(ICON_PRIMITIVES[d.id]);
+
+        // Completed checkmark badge
         if (isDone) {
-          btn.disabled = true;
-          if (index === dest.challenge.correctIndex) {
-            btn.classList.add('correct');
-          }
+          hitGroup.append("circle")
+            .attr("cx", 10.5).attr("cy", -10.5)
+            .attr("r", 6)
+            .attr("fill", "#10b981")
+            .attr("stroke", "#080d1a")
+            .attr("stroke-width", 1.5);
+          hitGroup.append("text")
+            .attr("x", 10.5).attr("y", -7.7)
+            .attr("text-anchor", "middle")
+            .attr("font-size", "8")
+            .attr("font-weight", "800")
+            .attr("fill", "#ffffff")
+            .text("✓");
         }
-        btn.addEventListener('click', () => handleAnswerClick(dest, index, btn));
-        challengeOptions.appendChild(btn);
-      });
-
-      factText.textContent = dest.culturalFact;
-      factCard.classList.toggle('revealed', isDone);
-
-      updateDetailActionState();
-      showView('detail');
-    }
-
-    function renderFinalBadges() {
-      finalList.innerHTML = '';
-      DESTINATIONS.forEach(dest => {
-        const chip = document.createElement('span');
-        chip.className = 'final-chip';
-        chip.textContent = `${dest.emoji} ${dest.city} – ${dest.festival}`;
-        finalList.appendChild(chip);
       });
     }
 
-    function restartExpedition() {
-      completedIds.clear();
-      state.activeDestination = null;
-      showView('globe');
+    function drawGeodesicArc(layer, coordA, coordB, opacity) {
+      const interp = d3.geoInterpolate(coordA, coordB);
+      const pts = d3.range(0, 1.02, 0.04).map(step => projection(interp(Math.min(1, step))));
+      layer.append("path")
+        .attr("d", d3.line().curve(d3.curveBasis)(pts))
+        .attr("fill", "none")
+        .attr("stroke", "#fbbf24")
+        .attr("stroke-width", 1.8)
+        .attr("stroke-opacity", opacity)
+        .attr("class", "flight-arc");
     }
 
-    function renderFrame() {
-      ctx.clearRect(0, 0, state.width, state.height);
-
-      if (state.radius <= 0) {
-        return;
-      }
-
-      projection.rotate([state.lambda, state.phi, 0]);
-
-      drawAtmosphere();
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(state.centerX, state.centerY, state.radius, 0, Math.PI * 2);
-      ctx.clip();
-
-      drawOcean();
-      drawLand();
-      drawSphereShading();
-
-      ctx.restore();
-
-      drawRim();
-      updatePinPositions();
+    function zoomMap(factor) {
+      SFX.click();
+      if (!mapSvg || !mapZoomBehavior) return;
+      mapSvg.transition().duration(320).call(mapZoomBehavior.scaleBy, factor);
     }
 
-    function animate(timestamp) {
-      if (!state.lastFrameTime) {
-        state.lastFrameTime = timestamp;
+    function resetMapZoom() {
+      SFX.click();
+      if (!mapSvg || !mapZoomBehavior) return;
+      mapSvg.transition().duration(420).call(mapZoomBehavior.transform, d3.zoomIdentity);
+    }
+
+    function focusDestinationOnMap(destId) {
+      SFX.click();
+      const dest = DESTINATIONS.find(d => d.id === destId);
+      if (!dest || !projection || !mapSvg) return;
+      const [px, py] = projection(dest.coords);
+      const scale = 2.2;
+      const tx = MAP_W / 2 - px * scale;
+      const ty = MAP_H / 2 - py * scale;
+      mapSvg.transition().duration(600)
+        .call(mapZoomBehavior.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+    }
+
+    function triggerMapUnlockRipple(dest) {
+      if (!projection || !mapRootGroup) return;
+      const [px, py] = projection(dest.coords);
+      const rippleLayer = mapRootGroup.select("#layer-ripples");
+      const g = rippleLayer.append("g").attr("transform", `translate(${px}, ${py})`);
+
+      g.append("circle").attr("cx", 0).attr("cy", 0).attr("r", 14)
+        .attr("fill", "none").attr("stroke", dest.color).attr("class", "unlock-ripple");
+      g.append("circle").attr("cx", 0).attr("cy", 0).attr("r", 10)
+        .attr("fill", "none").attr("stroke", "#fde047").attr("class", "unlock-ripple")
+        .style("animation-delay", "0.14s");
+
+      spawnCanvasBurst(px, py, dest.color, 34);
+      setTimeout(() => g.remove(), 1600);
+    }
+
+    /* -----------------------------------------------------------------------
+     * 7. CONFETTI / SPARKLE CANVAS OVERLAY
+     * --------------------------------------------------------------------- */
+    const fxCanvas = document.getElementById("fx-canvas");
+    const fxCtx = fxCanvas.getContext("2d");
+    let particles = [];
+    let fxRaf = null;
+
+    function resizeFxCanvas() {
+      const rect = fxCanvas.parentElement.getBoundingClientRect();
+      fxCanvas.width = rect.width;
+      fxCanvas.height = rect.height;
+    }
+
+    function spawnCanvasBurst(svgX, svgY, colorHex, count = 30) {
+      resizeFxCanvas();
+      const tx = currentTransform.applyX(svgX);
+      const ty = currentTransform.applyY(svgY);
+      const cx = (tx / MAP_W) * fxCanvas.width;
+      const cy = (ty / MAP_H) * fxCanvas.height;
+      const colors = [colorHex, "#fde047", "#ffffff"];
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.3;
+        const speed = 1.5 + Math.random() * 3.8;
+        particles.push({
+          x: cx, y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1,
+          decay: 0.015 + Math.random() * 0.015,
+          size: 2 + Math.random() * 2.8,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
       }
+      if (!fxRaf) animateParticles();
+    }
 
-      const deltaSec = Math.min((timestamp - state.lastFrameTime) / 1000, CONFIG.maxFrameDeltaSec);
-      state.lastFrameTime = timestamp;
+    function spawnFinaleFireworks() {
+      if (!projection) return;
+      DESTINATIONS.forEach((d, idx) => {
+        setTimeout(() => {
+          const [px, py] = projection(d.coords);
+          spawnCanvasBurst(px, py, d.color, 36);
+        }, idx * 140);
+      });
+    }
 
-      if (state.activeView === 'globe') {
-        if (!state.isDragging) {
-          if (Math.abs(state.velocityLambda) > CONFIG.inertiaMinSpeed || Math.abs(state.velocityPhi) > CONFIG.inertiaMinSpeed) {
-            state.lambda = normalizeAngle(state.lambda + state.velocityLambda);
-            state.phi = clamp(state.phi + state.velocityPhi, -CONFIG.maxTiltDeg, CONFIG.maxTiltDeg);
-            state.velocityLambda *= CONFIG.inertiaDecay;
-            state.velocityPhi *= CONFIG.inertiaDecay;
-          } else if (CONFIG.autoRotate && state.hoveredPinId === null) {
-            state.lambda = normalizeAngle(state.lambda + CONFIG.autoRotateDegPerSec * deltaSec);
-          }
+    function animateParticles() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.life -= p.decay;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        fxCtx.globalAlpha = p.life;
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+      fxCtx.globalAlpha = 1;
+      fxRaf = particles.length > 0 ? requestAnimationFrame(animateParticles) : null;
+    }
+
+    /* -----------------------------------------------------------------------
+     * 8. RENDER PAGE SECTIONS
+     * --------------------------------------------------------------------- */
+    function renderAll() {
+      const doneCount = state.completedIds.size;
+      const allDone = doneCount === DESTINATIONS.length;
+      const acc = getAccuracy();
+
+      // Navbar
+      document.getElementById("nav-brand").textContent = t("navBrand");
+      document.getElementById("nav-tagline").textContent = t("navTagline");
+      document.getElementById("nav-link-map").textContent = t("navMap");
+      document.getElementById("nav-link-dest").textContent = t("navDest");
+      document.getElementById("nav-link-almanac").textContent = t("navAlmanac");
+      document.getElementById("nav-progress-text").textContent = t("navProgress")(doneCount);
+      document.getElementById("nav-accuracy-text").textContent = t("navAcc")(acc);
+      document.getElementById("icon-sound-on").classList.toggle("hidden", !state.sound);
+      document.getElementById("icon-sound-off").classList.toggle("hidden", state.sound);
+
+      document.getElementById("nav-orbs").innerHTML = DESTINATIONS.map(d => {
+        const done = state.completedIds.has(d.id);
+        return `<span class="w-2 h-2 rounded-full transition-all duration-500" style="background:${done ? d.color : '#334155'}; box-shadow:${done ? `0 0 8px ${d.color}` : 'none'}"></span>`;
+      }).join("");
+
+      // Hero & Stats Strip
+      document.getElementById("hero-eyebrow").textContent = t("heroEyebrow");
+      document.getElementById("hero-title").innerHTML = t("heroTitleHtml");
+      document.getElementById("hero-subtitle").textContent = t("heroSubtitle");
+      document.getElementById("stat-label-1").textContent = t("stat1");
+      document.getElementById("stat-val-1").textContent = `${doneCount} / 6`;
+      document.getElementById("stat-label-2").textContent = t("stat2");
+      document.getElementById("stat-val-2").textContent = `${doneCount} / 6`;
+      document.getElementById("stat-label-3").textContent = t("stat3");
+      document.getElementById("stat-val-3").textContent = acc === null ? "--" : `${acc}%`;
+
+      // Map Controls & Text
+      document.getElementById("map-title").textContent = t("mapTitle");
+      document.getElementById("map-hint").textContent = allDone ? t("mapHintDone") : t("mapHint");
+      document.getElementById("btn-finale-label").textContent = t("btnFinaleLabel");
+      document.getElementById("btn-view-finale").classList.toggle("hidden", !allDone);
+      document.getElementById("btn-map-reset").textContent = t("mapReset");
+      document.getElementById("map-loading-text").textContent = t("mapLoading");
+      document.getElementById("map-finale-text").textContent = t("finaleQuote");
+      document.getElementById("map-finale-btn").textContent = t("mapFinaleBtn");
+      document.getElementById("map-finale-banner").classList.toggle("hidden", !allDone);
+
+      // Quick-Focus Destination Chips
+      document.getElementById("map-chips").innerHTML = DESTINATIONS.map(d => {
+        const done = state.completedIds.has(d.id);
+        return `
+          <button onclick="focusDestinationOnMap('${d.id}')" class="shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition active:scale-95 ${
+            done
+              ? 'bg-slate-900 text-white border-slate-700 hover:border-slate-500'
+              : 'bg-slate-900/50 text-slate-300 border-slate-800 hover:bg-slate-800 hover:text-white'
+          }" style="${done ? `border-color:${d.color}88;` : ''}">
+            ${renderHtmlIcon(d.id, "w-4 h-4 shrink-0")}
+            <span>${d.num} ${d.name[state.lang]}</span>
+            ${done ? `<span class="w-1.5 h-1.5 rounded-full" style="background:${d.color}"></span>` : ''}
+          </button>
+        `;
+      }).join("");
+
+      // Destination Cards Grid
+      document.getElementById("dest-eyebrow").textContent = t("destEyebrow");
+      document.getElementById("dest-heading").textContent = t("destHeading");
+      document.getElementById("dest-sub").textContent = t("destSub");
+
+      document.getElementById("destinations-grid").innerHTML = DESTINATIONS.map(d => {
+        const done = state.completedIds.has(d.id);
+        const focusLabel = d.focus === "grammar" ? t("focusGrammar") : t("focusVocab");
+        const focusCls = d.focus === "grammar"
+          ? "bg-purple-500/15 text-purple-300 border-purple-400/30"
+          : "bg-sky-500/15 text-sky-300 border-sky-400/30";
+        return `
+          <article class="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4 transition duration-300 hover:-translate-y-0.5" style="${done ? `border-color:${d.color}66; box-shadow: 0 12px 30px -14px ${d.color}45;` : ''}">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="w-12 h-12 rounded-2xl p-2.5 flex items-center justify-center shrink-0" style="background:${done ? d.color + '22' : '#0f172a'}; border:1px solid ${done ? d.color + '88' : '#1e293b'};">
+                  ${renderHtmlIcon(d.id, "w-7 h-7")}
+                </div>
+                <div class="flex flex-col items-end gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide" style="${done ? `background:${d.color}25; color:${d.color}; border:1px solid ${d.color}66;` : 'background:#1e293b; color:#94a3b8; border:1px solid #334155;'}">
+                    ${done ? `✓ ${t("statusDone")}` : t("statusTodo")}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${focusCls}">
+                    ${focusLabel}
+                  </span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-400">
+                <span>${d.num}</span><span>•</span><span>${d.country[state.lang]}</span>
+              </div>
+              <h3 class="text-lg font-bold text-white mt-0.5">${d.name[state.lang]}</h3>
+              <p class="text-xs font-semibold text-amber-300/90 mt-0.5">${d.gameTitle[state.lang]}</p>
+              <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">${d.hook[state.lang]}</p>
+            </div>
+            <button onclick="handleDestinationClick('${d.id}')" class="w-full py-2.5 px-4 rounded-xl text-sm font-bold transition active:scale-[0.98] ${
+              done
+                ? 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700'
+                : 'bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 text-slate-950 shadow-md shadow-amber-500/10'
+            }">
+              ${done ? t("btnRevisit") : t("btnStart")}
+            </button>
+          </article>
+        `;
+      }).join("");
+
+      // Cultural Almanac Grid
+      document.getElementById("almanac-eyebrow").textContent = t("almanacEyebrow");
+      document.getElementById("almanac-heading").textContent = t("almanacHeading");
+      document.getElementById("almanac-sub").textContent = t("almanacSub");
+
+      document.getElementById("almanac-grid").innerHTML = DESTINATIONS.map(d => {
+        const unlocked = state.completedIds.has(d.id);
+        if (unlocked) {
+          return `
+            <div class="glass-card rounded-2xl p-5 flex flex-col gap-3" style="border-top: 3px solid ${d.color};">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl p-1.5 bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
+                  ${renderHtmlIcon(d.id, "w-6 h-6")}
+                </div>
+                <div>
+                  <h3 class="text-base font-bold text-white leading-tight">${d.name[state.lang]}</h3>
+                  <span class="text-xs text-slate-400">${d.country[state.lang]}</span>
+                </div>
+              </div>
+              <p class="text-sm text-slate-200 leading-relaxed">${d.fact[state.lang]}</p>
+            </div>
+          `;
         }
-        renderFrame();
-      }
+        return `
+          <div class="rounded-2xl p-5 bg-slate-900/40 border border-dashed border-slate-800 flex flex-col items-center justify-center text-center gap-3 min-h-[170px]">
+            <div class="w-10 h-10 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <div>
+              <div class="text-sm font-bold text-slate-300">${d.num} ${d.name[state.lang]}</div>
+              <p class="text-xs text-slate-500 mt-1 max-w-[230px]">${t("lockedHint")(d.name[state.lang])}</p>
+            </div>
+          </div>
+        `;
+      }).join("");
 
-      requestAnimationFrame(animate);
+      // Footer & Reset Modal
+      document.getElementById("footer-title").textContent = t("navBrand");
+      document.getElementById("footer-note").textContent = t("footerNote");
+      document.getElementById("footer-map").textContent = t("navMap");
+      document.getElementById("footer-dest").textContent = t("navDest");
+      document.getElementById("footer-almanac").textContent = t("navAlmanac");
+      document.getElementById("reset-title").textContent = t("resetTitle");
+      document.getElementById("reset-desc").textContent = t("resetDesc");
+      document.getElementById("btn-reset-cancel").textContent = t("btnCancel");
+      document.getElementById("btn-reset-go").textContent = t("btnReset");
+
+      renderMapState();
     }
 
-    container.addEventListener('pointerdown', event => {
-      if (state.activeView !== 'globe') {
-        return;
+    /* -----------------------------------------------------------------------
+     * 9. SIX CUSTOM INTERACTIVE MINI-GAMES ENGINE
+     * --------------------------------------------------------------------- */
+    let mgState = {};
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
       }
-      state.isDragging = true;
-      state.lastPointerX = event.clientX;
-      state.lastPointerY = event.clientY;
-      state.velocityLambda = 0;
-      state.velocityPhi = 0;
-      container.classList.add('dragging');
-      container.setPointerCapture(event.pointerId);
-    });
+      return copy;
+    }
 
-    container.addEventListener('pointermove', event => {
-      if (!state.isDragging || state.activeView !== 'globe') {
-        return;
-      }
-
-      const deltaX = event.clientX - state.lastPointerX;
-      const deltaY = event.clientY - state.lastPointerY;
-      state.lastPointerX = event.clientX;
-      state.lastPointerY = event.clientY;
-
-      const stepLambda = deltaX * CONFIG.dragSensitivity;
-      const stepPhi = -deltaY * CONFIG.dragSensitivity;
-
-      state.lambda = normalizeAngle(state.lambda + stepLambda);
-      state.phi = clamp(state.phi + stepPhi, -CONFIG.maxTiltDeg, CONFIG.maxTiltDeg);
-      state.velocityLambda = stepLambda;
-      state.velocityPhi = stepPhi;
-    });
-
-    function stopDragging(event) {
-      if (!state.isDragging) {
-        return;
-      }
-      state.isDragging = false;
-      container.classList.remove('dragging');
-      if (container.hasPointerCapture(event.pointerId)) {
-        container.releasePointerCapture(event.pointerId);
+    function recordAttempt(key, isFirstTryCorrect) {
+      if (!(key in state.answeredQuestions)) {
+        state.answeredQuestions[key] = isFirstTryCorrect;
+        saveState();
+        renderAll();
       }
     }
 
-    container.addEventListener('pointerup', stopDragging);
-    container.addEventListener('pointercancel', stopDragging);
-
-    topBackBtn.addEventListener('click', () => showView('globe'));
-    bottomActionBtn.addEventListener('click', () => {
-      if (isAllCompleted()) {
-        showView('final');
+    function handleDestinationClick(destId) {
+      SFX.click();
+      if (state.completedIds.has(destId)) {
+        openFactModal(destId, false);
       } else {
-        showView('globe');
+        startChallenge(destId);
       }
-    });
-    finalePill.addEventListener('click', () => showView('final'));
-    finalBackBtn.addEventListener('click', () => showView('globe'));
-    finalRestartBtn.addEventListener('click', restartExpedition);
+    }
 
-    window.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && state.activeView !== 'globe') {
-        showView('globe');
+    function startChallenge(destId) {
+      state.activeDestId = destId;
+      initMiniGameState(destId);
+      renderMiniGameModal();
+      document.getElementById("challenge-modal").classList.remove("hidden");
+    }
+
+    function closeChallengeModal() {
+      SFX.click();
+      document.getElementById("challenge-modal").classList.add("hidden");
+    }
+
+    function finishMiniGameAndShowFact(destId) {
+      SFX.click();
+      document.getElementById("challenge-modal").classList.add("hidden");
+      openFactModal(destId, true);
+    }
+
+    function initMiniGameState(destId) {
+      if (destId === "holi") {
+        mgState = {
+          blanks: [null, null, null, null],
+          activeBlank: 0,
+          words: shuffleArray(["folk music", "rhythm", "make-up", "performer"]),
+          wrongMsg: "",
+          shakeWord: null
+        };
+      } else if (destId === "lunar") {
+        mgState = {
+          stage: 1,
+          selectedLeft: null,
+          matched: {}, // leftIdx -> true
+          rightOrder: shuffleArray([0, 1, 2]),
+          wrongMsg: "",
+          shakeRight: null,
+          stage2Solved: false,
+          stage2WrongIdx: null
+        };
+      } else if (destId === "oktoberfest") {
+        mgState = {
+          tray: shuffleArray([
+            { word: "Orchestra", cat: "music" },
+            { word: "Sculpture", cat: "art" },
+            { word: "Performer", cat: "music" },
+            { word: "Studio", cat: "art" },
+            { word: "Symphony", cat: "music" },
+            { word: "Art exhibition", cat: "art" }
+          ]),
+          music: [],
+          art: [],
+          selectedWord: null,
+          wrongMsg: "",
+          shakeBox: null
+        };
+      } else if (destId === "rio") {
+        mgState = {
+          view: "scene", // "scene" | 0 | 1 | 2 | 3 | "reveal"
+          solved: [false, false, false, false],
+          wrongIdx: null
+        };
+      } else if (destId === "venice") {
+        mgState = {
+          step: 0,
+          stepSolved: false,
+          wrongIdx: null
+        };
+      } else if (destId === "may19") {
+        mgState = {
+          step: 0,
+          stepSolved: false,
+          wrongIdx: null
+        };
       }
-    });
+    }
 
-    window.addEventListener('resize', resizeCanvas);
+    function renderMiniGameModal() {
+      const dest = DESTINATIONS.find(d => d.id === state.activeDestId);
+      if (!dest) return;
 
-    createPinButtons();
-    resizeCanvas();
+      document.getElementById("challenge-bar").style.background = dest.color;
+      document.getElementById("challenge-icon").innerHTML = renderHtmlIcon(dest.id, "w-7 h-7");
+      document.getElementById("challenge-num").textContent = dest.num;
+      document.getElementById("challenge-country").textContent = dest.country[state.lang];
+      document.getElementById("challenge-title").textContent = `${dest.name[state.lang]} — ${dest.gameTitle.en}`;
+      document.getElementById("btn-close-challenge").textContent = t("btnClose");
 
-    fetch(CONFIG.worldLandUrl)
-      .then(response => response.json())
-      .then(worldData => {
-        state.landGeoJson = topojson.feature(worldData, worldData.objects.land);
+      const focusEl = document.getElementById("challenge-focus-badge");
+      focusEl.textContent = dest.focus === "grammar" ? t("focusGrammar") : t("focusVocab");
+      focusEl.className = dest.focus === "grammar"
+        ? "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/30"
+        : "text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30";
+
+      const stage = document.getElementById("minigame-stage");
+      if (dest.id === "holi") renderHoliGame(stage);
+      else if (dest.id === "lunar") renderLunarGame(stage);
+      else if (dest.id === "oktoberfest") renderOktoberfestGame(stage);
+      else if (dest.id === "rio") renderRioGame(stage);
+      else if (dest.id === "venice") renderVeniceGame(stage);
+      else if (dest.id === "may19") renderMay19Game(stage);
+    }
+
+    /* ----- MINI-GAME 1: INDIA – HOLI ("The Missing Words") ----- */
+    const HOLI_DATA = [
+      { before: "1. Traditional ", after: " is played during the celebration.", answer: "folk music", color: "#ec4899" },
+      { before: "2. The dancers move to the ", after: " of the music.", answer: "rhythm", color: "#f59e0b" },
+      { before: "3. Colourful ", after: " is used by some performers.", answer: "make-up", color: "#06b6d4" },
+      { before: "4. A person who takes part in a show is called a ", after: ".", answer: "performer", color: "#a855f7" }
+    ];
+
+    function renderHoliGame(stage) {
+      const allFilled = mgState.blanks.every(Boolean);
+      const usedWords = new Set(mgState.blanks.filter(Boolean));
+
+      const sentencesHtml = HOLI_DATA.map((item, idx) => {
+        const filled = mgState.blanks[idx];
+        const isActive = !allFilled && mgState.activeBlank === idx;
+        const blankBtn = filled
+          ? `<span class="inline-flex items-center px-3 py-0.5 mx-1 rounded-lg font-extrabold text-white shadow-sm" style="background:${item.color};">${filled}</span>`
+          : `<button onclick="holiSelectBlank(${idx})" class="inline-flex items-center justify-center min-w-[105px] px-3 py-0.5 mx-1 rounded-lg border-2 border-dashed font-bold transition ${
+              isActive
+                ? 'border-pink-400 bg-pink-500/20 text-pink-200 shadow-[0_0_12px_rgba(236,72,153,0.35)]'
+                : 'border-slate-600 bg-slate-800/70 text-slate-400 hover:border-slate-400'
+            }">___</button>`;
+
+        return `<p class="text-sm sm:text-base text-slate-100 leading-loose">${item.before}${blankBtn}${item.after}</p>`;
+      }).join("");
+
+      const pillColors = ["#ec4899", "#f59e0b", "#06b6d4", "#a855f7"];
+      const bankHtml = mgState.words.map((w, i) => {
+        const isUsed = usedWords.has(w);
+        const isShake = mgState.shakeWord === w;
+        const accent = pillColors[i % pillColors.length];
+        return `
+          <button onclick="holiPickWord('${w}')" ${isUsed || allFilled ? "disabled" : ""} class="px-4 py-2.5 rounded-xl font-bold text-sm transition active:scale-95 ${isShake ? 'animate-shake' : ''} ${
+            isUsed
+              ? 'bg-slate-800/40 border border-slate-800 text-slate-600 line-through cursor-not-allowed'
+              : 'bg-slate-800 hover:bg-slate-700 text-white border shadow-md'
+          }" style="${!isUsed ? `border-color:${accent}88;` : ''}">
+            ${w}
+          </button>
+        `;
+      }).join("");
+
+      stage.innerHTML = `
+        <p class="text-sm text-slate-300 mb-4">${t("holiIntro")}</p>
+        <div class="p-4 sm:p-5 rounded-2xl bg-slate-950/75 border border-slate-800 space-y-3 mb-5">
+          ${sentencesHtml}
+        </div>
+        ${mgState.wrongMsg ? `<div class="mb-4 p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs sm:text-sm text-amber-200">💡 ${mgState.wrongMsg}</div>` : ''}
+        ${!allFilled ? `
+          <div>
+            <span class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">${t("holiWordBank")}</span>
+            <div class="flex flex-wrap gap-2.5">${bankHtml}</div>
+          </div>
+        ` : `
+          <div class="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-sm font-semibold mb-4">
+            🎉 ${t("holiDone")}
+          </div>
+          <div class="flex justify-end">
+            <button onclick="finishMiniGameAndShowFact('holi')" class="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 shadow-lg transition active:scale-95">
+              ${t("btnUnlockFact")}
+            </button>
+          </div>
+        `}
+      `;
+    }
+
+    function holiSelectBlank(idx) {
+      if (mgState.blanks[idx]) return;
+      SFX.click();
+      mgState.activeBlank = idx;
+      mgState.wrongMsg = "";
+      renderMiniGameModal();
+    }
+
+    function holiPickWord(word) {
+      const idx = mgState.activeBlank;
+      const expected = HOLI_DATA[idx].answer;
+      const qKey = `holi-${idx}`;
+      if (word === expected) {
+        SFX.correct();
+        recordAttempt(qKey, true);
+        mgState.blanks[idx] = word;
+        mgState.wrongMsg = "";
+        mgState.shakeWord = null;
+        const nextEmpty = mgState.blanks.findIndex(b => b === null);
+        mgState.activeBlank = nextEmpty === -1 ? 0 : nextEmpty;
+      } else {
+        SFX.wrong();
+        recordAttempt(qKey, false);
+        mgState.wrongMsg = t("holiHint");
+        mgState.shakeWord = word;
+      }
+      renderMiniGameModal();
+    }
+
+    /* ----- MINI-GAME 2: CHINA – LUNAR NEW YEAR ("Cultural Connections") ----- */
+    const LUNAR_PAIRS = [
+      { situation: "Performers rehearse carefully.", result: "The show becomes impressive." },
+      { situation: "Traditional songs are passed down.", result: "Cultural heritage is preserved." },
+      { situation: "Families take part in celebrations.", result: "They share their traditions." }
+    ];
+
+    function renderLunarGame(stage) {
+      const matchedCount = Object.keys(mgState.matched).length;
+      const allMatched = matchedCount === LUNAR_PAIRS.length;
+
+      if (mgState.stage === 1) {
+        const leftHtml = LUNAR_PAIRS.map((p, idx) => {
+          const isMatched = Boolean(mgState.matched[idx]);
+          const isSelected = mgState.selectedLeft === idx;
+          return `
+            <button onclick="lunarPickLeft(${idx})" ${isMatched ? "disabled" : ""} class="w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition ${
+              isMatched
+                ? 'bg-red-950/40 border-amber-400/60 text-amber-100'
+                : isSelected
+                  ? 'bg-amber-400/20 border-amber-400 text-white shadow-[0_0_12px_rgba(251,191,36,0.25)]'
+                  : 'bg-slate-800/80 border-slate-700 text-slate-200 hover:border-slate-500'
+            }">
+              <div class="flex items-center justify-between gap-2">
+                <span>${p.situation}</span>
+                ${isMatched ? `<span class="shrink-0 text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">🏮 ${idx + 1}</span>` : ''}
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        const rightHtml = mgState.rightOrder.map((origIdx) => {
+          const p = LUNAR_PAIRS[origIdx];
+          const isMatched = Boolean(mgState.matched[origIdx]);
+          const isShake = mgState.shakeRight === origIdx;
+          return `
+            <button onclick="lunarPickRight(${origIdx})" ${isMatched ? "disabled" : ""} class="w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition ${isShake ? 'animate-shake border-rose-500 bg-rose-950/40' : ''} ${
+              isMatched
+                ? 'bg-red-950/40 border-amber-400/60 text-amber-100'
+                : 'bg-slate-800/80 border-slate-700 text-slate-200 hover:border-amber-400/60'
+            }">
+              <div class="flex items-center justify-between gap-2">
+                <span>${p.result}</span>
+                ${isMatched ? `<span class="shrink-0 text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">🏮 ${origIdx + 1}</span>` : ''}
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        stage.innerHTML = `
+          <div class="mb-4">
+            <h4 class="text-sm sm:text-base font-bold text-amber-300">${t("lunarStage1Title")}</h4>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">${t("lunarStage1Hint")}</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div class="space-y-2.5">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">${t("lunarSituations")}</span>
+              ${leftHtml}
+            </div>
+            <div class="space-y-2.5">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">${t("lunarResults")}</span>
+              ${rightHtml}
+            </div>
+          </div>
+          ${mgState.wrongMsg ? `<div class="mb-4 p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs sm:text-sm text-amber-200">💡 ${mgState.wrongMsg}</div>` : ''}
+          ${allMatched ? `
+            <div class="flex justify-end">
+              <button onclick="lunarGoStage2()" class="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 shadow-lg transition active:scale-95">
+                ${t("btnNext")}: Grammar Challenge →
+              </button>
+            </div>
+          ` : ''}
+        `;
+      } else {
+        const opts = ["Therefore", "Although", "Unless"];
+        const letters = ["A", "B", "C"];
+        stage.innerHTML = `
+          <div class="mb-4">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/15 border border-red-400/30 text-red-300 text-xs font-bold mb-2">🏮 ${t("lunarStage2Title")}</span>
+            <p class="text-xs sm:text-sm text-slate-400">${t("lunarStage2Hint")}</p>
+          </div>
+          <div class="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 text-base sm:text-lg font-bold text-white mb-5 leading-relaxed">
+            Performers rehearse carefully; <span class="px-2.5 py-0.5 rounded-lg border border-amber-400/60 bg-amber-400/15 text-amber-300">${mgState.stage2Solved ? "Therefore" : "_____"}</span>, the show becomes impressive.
+          </div>
+          <div class="grid grid-cols-1 gap-2.5 mb-5">
+            ${opts.map((opt, idx) => {
+              const isSolvedRight = mgState.stage2Solved && idx === 0;
+              const isWrong = mgState.stage2WrongIdx === idx;
+              return `
+                <button onclick="lunarPickStage2(${idx})" ${mgState.stage2Solved ? "disabled" : ""} class="w-full text-left p-3.5 rounded-2xl border transition flex items-center gap-3 ${isWrong ? 'animate-shake bg-rose-500/15 border-rose-500/60' : isSolvedRight ? 'bg-emerald-500/20 border-emerald-400' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700 hover:border-slate-500'}">
+                  <span class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center shrink-0">${letters[idx]}</span>
+                  <span class="text-sm sm:text-base font-bold text-slate-100">${opt}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+          ${mgState.stage2Solved ? `
+            <div class="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-sm mb-4">
+              ✅ <strong>${t("correctTitle")}</strong> "Therefore" connects a cause/situation to its logical result.
+            </div>
+            <div class="flex justify-end">
+              <button onclick="finishMiniGameAndShowFact('lunar')" class="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 shadow-lg transition active:scale-95">
+                ${t("btnUnlockFact")}
+              </button>
+            </div>
+          ` : (mgState.stage2WrongIdx !== null ? `<div class="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs sm:text-sm text-amber-200">💡 ${t("wrongTitle")}</div>` : '')}
+        `;
+      }
+    }
+
+    function lunarPickLeft(idx) {
+      SFX.click();
+      mgState.selectedLeft = idx;
+      mgState.wrongMsg = "";
+      mgState.shakeRight = null;
+      renderMiniGameModal();
+    }
+
+    function lunarPickRight(origIdx) {
+      if (mgState.selectedLeft === null) return;
+      const qKey = `lunar-pair-${mgState.selectedLeft}`;
+      if (mgState.selectedLeft === origIdx) {
+        SFX.correct();
+        recordAttempt(qKey, true);
+        mgState.matched[origIdx] = true;
+        mgState.selectedLeft = null;
+        mgState.wrongMsg = "";
+        mgState.shakeRight = null;
+      } else {
+        SFX.wrong();
+        recordAttempt(qKey, false);
+        mgState.wrongMsg = t("lunarWrongPair");
+        mgState.shakeRight = origIdx;
+      }
+      renderMiniGameModal();
+    }
+
+    function lunarGoStage2() {
+      SFX.click();
+      mgState.stage = 2;
+      renderMiniGameModal();
+    }
+
+    function lunarPickStage2(idx) {
+      const qKey = "lunar-grammar";
+      if (idx === 0) {
+        SFX.correct();
+        recordAttempt(qKey, true);
+        mgState.stage2Solved = true;
+        mgState.stage2WrongIdx = null;
+      } else {
+        SFX.wrong();
+        recordAttempt(qKey, false);
+        mgState.stage2WrongIdx = idx;
+      }
+      renderMiniGameModal();
+    }
+
+    /* ----- MINI-GAME 3: GERMANY – OKTOBERFEST ("The Vocabulary Sorter") ----- */
+    function renderOktoberfestGame(stage) {
+      const allSorted = mgState.tray.length === 0;
+
+      const trayHtml = mgState.tray.map((item) => {
+        const isSel = mgState.selectedWord === item.word;
+        return `
+          <button
+            draggable="true"
+            ondragstart="oktDragStart(event, '${item.word}')"
+            onclick="oktSelectWord('${item.word}')"
+            class="px-3.5 py-2 rounded-xl font-bold text-sm border transition cursor-grab active:cursor-grabbing ${
+              isSel
+                ? 'bg-sky-500/25 border-sky-400 text-white shadow-[0_0_12px_rgba(56,189,248,0.4)] scale-105'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-100'
+            }">
+            ${item.word}
+          </button>
+        `;
+      }).join("");
+
+      const renderSortedPills = (arr) => arr.length === 0
+        ? `<span class="text-xs text-slate-500 italic">Drop or tap words here...</span>`
+        : arr.map(w => `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs sm:text-sm font-bold">✓ ${w}</span>`).join("");
+
+      stage.innerHTML = `
+        <p class="text-sm text-slate-300 mb-4">${t("oktIntro")}</p>
+
+        ${!allSorted ? `
+          <div class="p-4 rounded-2xl bg-slate-950/75 border border-slate-800 mb-4">
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">${t("oktTray")}</span>
+            <div class="flex flex-wrap gap-2.5">${trayHtml}</div>
+            ${mgState.selectedWord ? `<p class="text-xs text-sky-300 font-semibold mt-3">👉 ${t("oktSelectedHint")(mgState.selectedWord)}</p>` : ''}
+          </div>
+        ` : ''}
+
+        ${mgState.wrongMsg ? `<div class="mb-4 p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs sm:text-sm text-amber-200">💡 ${mgState.wrongMsg}</div>` : ''}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+          <div
+            ondragover="event.preventDefault()"
+            ondrop="oktDrop(event, 'music')"
+            onclick="oktTapCategory('music')"
+            class="p-4 rounded-2xl border-2 border-dashed transition min-h-[145px] flex flex-col gap-3 cursor-pointer ${mgState.shakeBox === 'music' ? 'animate-shake border-rose-500 bg-rose-950/30' : 'border-sky-400/50 bg-sky-950/20 hover:bg-sky-950/35'}">
+            <div class="flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-extrabold text-sky-300 tracking-wide">🎵 MUSIC &amp; PERFORMANCE</span>
+              <span class="text-xs font-bold text-slate-400">${mgState.music.length} / 3</span>
+            </div>
+            <div class="flex flex-wrap gap-2">${renderSortedPills(mgState.music)}</div>
+          </div>
+
+          <div
+            ondragover="event.preventDefault()"
+            ondrop="oktDrop(event, 'art')"
+            onclick="oktTapCategory('art')"
+            class="p-4 rounded-2xl border-2 border-dashed transition min-h-[145px] flex flex-col gap-3 cursor-pointer ${mgState.shakeBox === 'art' ? 'animate-shake border-rose-500 bg-rose-950/30' : 'border-amber-400/50 bg-amber-950/20 hover:bg-amber-950/35'}">
+            <div class="flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-extrabold text-amber-300 tracking-wide">🖼️ ART &amp; VISUAL CULTURE</span>
+              <span class="text-xs font-bold text-slate-400">${mgState.art.length} / 3</span>
+            </div>
+            <div class="flex flex-wrap gap-2">${renderSortedPills(mgState.art)}</div>
+          </div>
+        </div>
+
+        ${allSorted ? `
+          <div class="p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 text-sm font-semibold mb-4">
+            🎉 ${t("oktDone")}
+          </div>
+          <div class="flex justify-end">
+            <button onclick="finishMiniGameAndShowFact('oktoberfest')" class="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 shadow-lg transition active:scale-95">
+              ${t("btnUnlockFact")}
+            </button>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function oktDragStart(ev, word) {
+      ev.dataTransfer.setData("text/plain", word);
+      mgState.selectedWord = word;
+    }
+
+    function oktSelectWord(word) {
+      SFX.click();
+      mgState.selectedWord = mgState.selectedWord === word ? null : word;
+      mgState.wrongMsg = "";
+      mgState.shakeBox = null;
+      renderMiniGameModal();
+    }
+
+    function oktDrop(ev, targetCat) {
+      ev.preventDefault();
+      const word = ev.dataTransfer.getData("text/plain") || mgState.selectedWord;
+      if (word) oktAttemptSort(word, targetCat);
+    }
+
+    function oktTapCategory(targetCat) {
+      if (!mgState.selectedWord) return;
+      oktAttemptSort(mgState.selectedWord, targetCat);
+    }
+
+    function oktAttemptSort(word, targetCat) {
+      const idx = mgState.tray.findIndex(i => i.word === word);
+      if (idx === -1) return;
+      const item = mgState.tray[idx];
+      const qKey = `okt-${item.word}`;
+
+      if (item.cat === targetCat) {
+        SFX.correct();
+        recordAttempt(qKey, true);
+        mgState[targetCat].push(item.word);
+        mgState.tray.splice(idx, 1);
+        mgState.selectedWord = null;
+        mgState.wrongMsg = "";
+        mgState.shakeBox = null;
+      } else {
+        SFX.wrong();
+        recordAttempt(qKey, false);
+        mgState.wrongMsg = t("oktWrongCat");
+        mgState.shakeBox = targetCat;
+      }
+      renderMiniGameModal();
+    }
+
+    /* ----- MINI-GAME 4: BRAZIL – RIO CARNIVAL ("The Missing Rhythm") ----- */
+    const RIO_CLUES = [
+      {
+        objectName: "Backstage Door",
+        subtitle: "Behind the curtains",
+        iconSvg: `<svg viewBox="0 0 48 48" class="w-11 h-11"><rect x="11" y="6" width="26" height="36" rx="3" fill="#1e293b" stroke="#10b981" stroke-width="2.5"/><path d="M16 12h16v12H16z" fill="#065f46" opacity="0.5"/><circle cx="31" cy="26" r="2.2" fill="#fbbf24"/><path d="M8 42h32" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+        clueTitle: "Clue 1 – Behind the curtains",
+        situation: "The performers are practising their movements before the big show.",
+        question: "What are they doing?",
+        options: ["Rehearsing", "Composing", "Blocking"],
+        answer: 0
+      },
+      {
+        objectName: "Music Sheet",
+        subtitle: "The music room",
+        iconSvg: `<svg viewBox="0 0 48 48" class="w-11 h-11"><rect x="10" y="7" width="28" height="34" rx="3" fill="#1e293b" stroke="#fbbf24" stroke-width="2.5"/><path d="M15 16h18M15 23h18M15 30h18" stroke="#475569" stroke-width="1.6"/><circle cx="21" cy="29" r="3" fill="#10b981"/><path d="M24 29V15l8-2v12" fill="none" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="29" cy="25" r="3" fill="#fbbf24"/></svg>`,
+        clueTitle: "Clue 2 – The music room",
+        situation: "A musician is creating a new piece of music for the parade.",
+        question: "What is the musician doing?",
+        options: ["Taking part", "Composing", "Diving"],
+        answer: 1
+      },
+      {
+        objectName: "Spotlight",
+        subtitle: "The crowd's reaction",
+        iconSvg: `<svg viewBox="0 0 48 48" class="w-11 h-11"><path d="M14 10l12 8-8 10-12-8z" fill="#334155" stroke="#38bdf8" stroke-width="2.2"/><path d="M22 23l18 16H20z" fill="#fde047" opacity="0.32"/><circle cx="20" cy="20" r="3" fill="#fde047"/></svg>`,
+        clueTitle: "Clue 3 – The crowd's reaction",
+        situation: "The audience cannot stop cheering. The costumes, music and atmosphere are amazing.",
+        question: "Which adjective describes the parade?",
+        options: ["Competitive", "Experienced", "Spectacular"],
+        answer: 2
+      },
+      {
+        objectName: "Carnival Mask",
+        subtitle: "The final clue",
+        iconSvg: `<svg viewBox="0 0 48 48" class="w-11 h-11"><path d="M8 23c0-4 5-6 10-4 2.5 1 4 2 6 2s3.5-1 6-2c5-2 10 0 10 4 0 7-4.5 12-10.5 12-3 0-4.5-1.5-5.5-3.2-1 1.7-2.5 3.2-5.5 3.2C12.5 35 8 30 8 23z" fill="#10b981" stroke="#fde047" stroke-width="2.2"/><ellipse cx="17.5" cy="26" rx="3.5" ry="2.2" fill="#0f172a"/><ellipse cx="30.5" cy="26" rx="3.5" ry="2.2" fill="#0f172a"/><path d="M24 19l-4-9M24 19v-10M24 19l4-9" stroke="#facc15" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+        clueTitle: "Clue 4 – The final clue",
+        situation: "People from different parts of the city join the celebration.",
+        question: "Which expression describes their action?",
+        options: ["Call off", "Take part in", "Warm up"],
+        answer: 1
+      }
+    ];
+
+    function renderRioGame(stage) {
+      const rhythmBar = `
+        <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-950/75 border border-slate-800 mb-4">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">🥁 Rhythm Symbols</span>
+          <div class="flex items-center gap-2">
+            ${mgState.solved.map((done) => `
+              <span class="w-8 h-8 rounded-full flex items-center justify-center text-sm border transition-all duration-500 ${
+                done
+                  ? 'bg-emerald-500/25 border-emerald-400 text-amber-300 shadow-[0_0_12px_rgba(16,185,129,0.5)] scale-105'
+                  : 'bg-slate-900 border-slate-700 text-slate-600'
+              }">♫</span>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      if (mgState.view === "reveal") {
+        stage.innerHTML = `
+          ${rhythmBar}
+          <div class="p-6 rounded-2xl bg-gradient-to-b from-emerald-500/20 via-amber-500/10 to-slate-950/80 border border-emerald-400/50 text-center">
+            <div class="text-4xl mb-2">🥁🎉🎶</div>
+            <h4 class="font-serif text-2xl sm:text-3xl font-extrabold text-amber-300 tracking-tight">THE RHYTHM IS BACK!</h4>
+            <p class="text-sm sm:text-base text-slate-200 mt-2 mb-5">${t("rioRevealSub")}</p>
+            <div class="flex flex-wrap items-center justify-center gap-2 mb-6">
+              ${RIO_CLUES.map(c => `<span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs sm:text-sm font-bold">✓ ${c.options[c.answer]}</span>`).join("")}
+            </div>
+            <button onclick="finishMiniGameAndShowFact('rio')" class="px-6 py-3 rounded-xl font-bold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 shadow-lg transition active:scale-95">
+              ${t("btnUnlockFact")}
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (mgState.view === "scene") {
+        stage.innerHTML = `
+          ${rhythmBar}
+          <div class="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-xs sm:text-sm text-slate-200 leading-relaxed mb-4">
+            ${t("rioStory")}
+          </div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">${t("rioPickObj")}</p>
+          <div class="grid grid-cols-2 gap-3">
+            ${RIO_CLUES.map((c, idx) => {
+              const isDone = mgState.solved[idx];
+              return `
+                <button onclick="rioOpenClue(${idx})" class="p-4 rounded-2xl border text-center flex flex-col items-center gap-2 transition active:scale-95 ${
+                  isDone
+                    ? 'bg-emerald-950/40 border-emerald-400/60'
+                    : 'bg-slate-800/75 hover:bg-slate-800 border-slate-700 hover:border-amber-400/60'
+                }">
+                  ${c.iconSvg}
+                  <div>
+                    <div class="text-sm font-bold text-white">${c.objectName}</div>
+                    <div class="text-[11px] text-slate-400">${c.subtitle}</div>
+                  </div>
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                    isDone ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-900 text-amber-300 border border-slate-700'
+                  }">
+                    ${isDone ? `✓ ${t("rioSolvedTag")}` : t("rioInvestigate")}
+                  </span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        const idx = mgState.view;
+        const c = RIO_CLUES[idx];
+        const isDone = mgState.solved[idx];
+        stage.innerHTML = `
+          ${rhythmBar}
+          <button onclick="rioBackToScene()" class="mb-3 text-xs font-bold text-amber-300 hover:text-amber-200 transition">${t("rioBackScene")}</button>
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-950/75 border border-slate-800 mb-4">
+            <div class="flex items-center gap-3 mb-3">
+              ${c.iconSvg}
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">${c.clueTitle}</span>
+                <h4 class="text-sm sm:text-base font-bold text-white">${c.objectName}</h4>
+              </div>
+            </div>
+            <p class="text-sm sm:text-base text-slate-200 leading-relaxed mb-2">${c.situation}</p>
+            <p class="text-sm font-bold text-amber-300">${c.question}</p>
+          </div>
+          <div class="grid grid-cols-1 gap-2.5">
+            ${c.options.map((opt, optIdx) => {
+              const isWrong = mgState.wrongIdx === optIdx;
+              const isRight = isDone && optIdx === c.answer;
+              return `
+                <button onclick="rioAnswerClue(${idx}, ${optIdx})" ${isDone ? "disabled" : ""} class="w-full text-left p-3.5 rounded-xl border font-bold text-sm sm:text-base transition ${
+                  isWrong ? 'animate-shake bg-rose-500/15 border-rose-500/60 text-rose-200' :
+                  isRight ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' :
+                  'bg-slate-800/80 hover:bg-slate-800 border-slate-700 hover:border-slate-500 text-slate-100'
+                }">
+                  ${opt}
+                </button>
+              `;
+            }).join("")}
+          </div>
+          ${mgState.wrongIdx !== null ? `<div class="mt-3 p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs sm:text-sm text-amber-200">💡 ${t("wrongTitle")}</div>` : ''}
+        `;
+      }
+    }
+
+    function rioOpenClue(idx) {
+      SFX.click();
+      mgState.view = idx;
+      mgState.wrongIdx = null;
+      renderMiniGameModal();
+    }
+
+    function rioBackToScene() {
+      SFX.click();
+      mgState.view = "scene";
+      mgState.wrongIdx = null;
+      renderMiniGameModal();
+    }
+
+    function rioAnswerClue(idx, optIdx) {
+      const c = RIO_CLUES[idx];
+      const qKey = `rio-${idx}`;
+      if (optIdx === c.answer) {
+        SFX.correct();
+        recordAttempt(qKey, true);
+        mgState.solved[idx] = true;
+        mgState.wrongIdx = null;
+        renderMiniGameModal();
+        setTimeout(() => {
+          if (mgState.solved.every(Boolean)) {
+            SFX.fact();
+            mgState.view = "reveal";
+          } else {
+            mgState.view = "scene";
+          }
+          renderMiniGameModal();
+        }, 550);
+      } else {
+        SFX.wrong();
+        recordAttempt(qKey, false);
+        mgState.wrongIdx = optIdx;
+        renderMiniGameModal();
+      }
+    }
+
+    /* ----- MINI-GAME 5: ITALY – VENICE CARNIVAL ("The Mask Designer") ----- */
+    const VENICE_STEPS = [
+      {
+        maskName: "Mask 1: Colombina Half-Mask",
+        before: "A performer is someone ",
+        after: " takes part in a show.",
+        options: ["who", "where"],
+        answer: 0,
+        svg: `<svg viewBox="0 0 200 110" class="w-48 h-28 mx-auto venice-mask-svg">
+          <path d="M22 52C22 30 50 20 76 32c11 5 17 10 24 10s13-5 24-10c26-12 54-2 54 20 0 28-22 44-48 44-14 0-22-7-30-16-8 9-16 16-30 16-26 0-48-16-48-44z" fill="#9333ea" stroke="#fbbf24" stroke-width="4"/>
+          <path d="M35 48c12-10 30-12 46-4M165 48c-12-10-30-12-46-4" fill="none" stroke="#f5d0fe" stroke-width="2.5" stroke-linecap="round"/>
+          <ellipse cx="66" cy="58" rx="17" ry="10" fill="#0f172a" stroke="#fbbf24" stroke-width="2.5"/>
+          <ellipse cx="134" cy="58" rx="17" ry="10" fill="#0f172a" stroke="#fbbf24" stroke-width="2.5"/>
+          <circle cx="100" cy="48" r="6" fill="#fbbf24"/>
+        </svg>`
+      },
+      {
+        maskName: "Mask 2: Golden Sun Mask",
+        before: "Venice is a city ",
+        after: " the famous carnival takes place.",
+        options: ["which", "where"],
+        answer: 1,
+        svg: `<svg viewBox="0 0 200 120" class="w-48 h-28 mx-auto venice-mask-svg">
+          <path d="M100 6l8 22 20-14-4 24 24-4-14 20 22 8-22 8 14 20-24-4 4 24-20-14-8 22-8-22-20 14 4-24-24 4 14-20-22-8 22-8-14-20 24 4-4-24 20 14z" fill="#f59e0b" opacity="0.85"/>
+          <ellipse cx="100" cy="62" rx="44" ry="38" fill="#1d4ed8" stroke="#fde047" stroke-width="3.5"/>
+          <ellipse cx="80" cy="58" rx="11" ry="6.5" fill="#0f172a" stroke="#fde047" stroke-width="2"/>
+          <ellipse cx="120" cy="58" rx="11" ry="6.5" fill="#0f172a" stroke="#fde047" stroke-width="2"/>
+          <path d="M88 78c6 5 18 5 24 0" fill="none" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        maskName: "Mask 3: Feathered Masterpiece",
+        before: "A masterpiece is an artwork ",
+        after: " is admired by many people.",
+        options: ["who", "which"],
+        answer: 1,
+        svg: `<svg viewBox="0 0 200 125" class="w-48 h-28 mx-auto venice-mask-svg">
+          <path d="M100 50C88 22 72 10 56 14c10 14 24 26 44 36z" fill="#ec4899"/>
+          <path d="M100 50C112 22 128 10 144 14c-10 14-24 26-44 36z" fill="#06b6d4"/>
+          <path d="M100 50C94 18 100 6 100 6s6 12 0 44z" fill="#fbbf24"/>
+          <path d="M28 66C28 46 54 38 78 48c10 4 15 8 22 8s12-4 22-8c24-10 50-2 50 18 0 24-20 40-44 40-12 0-20-6-28-14-8 8-16 14-28 14-24 0-44-16-44-40z" fill="#be123c" stroke="#fde047" stroke-width="3.5"/>
+          <ellipse cx="70" cy="72" rx="15" ry="9" fill="#0f172a" stroke="#fde047" stroke-width="2.2"/>
+          <ellipse cx="130" cy="72" rx="15" ry="9" fill="#0f172a" stroke="#fde047" stroke-width="2.2"/>
+          <polygon points="100,52 106,62 100,72 94,62" fill="#fde047"/>
+        </svg>`
+      }
+    ];
+
+    function renderVeniceGame(stage) {
+      const stepObj = VENICE_STEPS[mgState.step];
+      const isLast = mgState.step === VENICE_STEPS.length - 1;
+      const letters = ["A", "B"];
+      const coloredClass = mgState.stepSolved ? "venice-mask-colored" : "venice-mask-uncolored";
+      const maskHtml = stepObj.svg.replace("venice-mask-svg", `venice-mask-svg ${coloredClass}`);
+
+      stage.innerHTML = `
+        <p class="text-xs sm:text-sm text-slate-300 mb-3">${t("veniceIntro")}</p>
+        <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-center mb-4">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-400 mb-2">
+            <span>${stepObj.maskName}</span>
+            <span>${mgState.step + 1} / 3</span>
+          </div>
+          ${maskHtml}
+          ${mgState.stepSolved ? `<p class="text-xs font-bold text-purple-300 mt-2">✨ ${t("venicePainted")}</p>` : ''}
+        </div>
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">${t("venicePrompt")}</p>
+        <div class="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 text-base sm:text-lg font-bold text-white mb-4">
+          ${stepObj.before}<span class="px-2.5 py-0.5 rounded-lg border border-purple-400/60 bg-purple-500/15 text-purple-200">${mgState.stepSolved ? stepObj.options[stepObj.answer] : "_____"}</span>${stepObj.after}
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          ${stepObj.options.map((opt, idx) => {
+            const isRight = mgState.stepSolved && idx === stepObj.answer;
+            const isWrong = mgState.wrongIdx === idx;
+            return `
+              <button onclick="veniceAnswer(${idx})" ${mgState.stepSolved ? "disabled" : ""} class="p-3.5 rounded-2xl border font-bold text-sm sm:text-base transition flex items-center justify-center gap-2 ${
+                isWrong ? 'animate-shake bg-rose-500/15 border-rose-500/60 text-rose-200' :
+                isRight ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' :
+                'bg-slate-800/80 hover:bg-slate-800 border-slate-700 hover:border-purple-400/60 text-white'
+              }">
+                <span class="text-xs px-2 py-0.5 rounded bg-slate-900 text-slate-300">${letters[idx]}</span>
+                <span>${opt}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+        ${mgState.wrongIdx !== null ? `<div class="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs sm:text-sm text-amber-200 mb-3">💡 ${t("wrongTitle")}</div>` : ''}
+        ${mgState.stepSolved ? `
+          <div class="flex justify-end">
+            <button onclick="${isLast ? "finishMiniGameAndShowFact('venice')" : "veniceNextStep()"}" class="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 shadow-lg transition active:scale-95">
+              ${isLast ? t("btnUnlockFact") : t("veniceNextMask")}
+            </button>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function veniceAnswer(idx) {
+      const stepObj = VENICE_STEPS[mgState.step];
+      const qKey = `venice-${mgState.step}`;
+      if (idx === stepObj.answer) {
+        SFX.correct();
+        recordAttempt(qKey, true);
+        mgState.stepSolved = true;
+        mgState.wrongIdx = null;
+      } else {
+        SFX.wrong();
+        recordAttempt(qKey, false);
+        mgState.wrongIdx = idx;
+      }
+      renderMiniGameModal();
+    }
+
+    function veniceNextStep() {
+      SFX.click();
+      mgState.step++;
+      mgState.stepSolved = false;
+      mgState.wrongIdx = null;
+      renderMiniGameModal();
+    }
+
+    /* ----- MINI-GAME 6: TÜRKİYE – MAY 19 ("The Sports Vocabulary Challenge") ----- */
+    const MAY19_QUESTIONS = [
+      { q: "The person who watches a sports competition is a:", options: ["Spectator", "Referee", "Supporter"], answer: 0 },
+      { q: "A person who controls a sports competition is a:", options: ["Performer", "Referee", "Spectator"], answer: 1 },
+      { q: "A person who supports a team is a:", options: ["Supporter", "Medal", "Technique"], answer: 0 },
+      { q: "Athletes receive a _____ when they win a competition.", options: ["Net", "Medal", "Helmet"], answer: 1 }
+    ];
+
+    function renderMay19Game(stage) {
+      const qObj = MAY19_QUESTIONS[mgState.step];
+      const isLast = mgState.step === MAY19_QUESTIONS.length - 1;
+      const litLights = mgState.step + (mgState.stepSolved ? 1 : 0);
+      const letters = ["A", "B", "C"];
+
+      const stadiumSvg = `
+        <svg viewBox="0 0 360 115" class="w-full max-w-md mx-auto h-28">
+          <rect x="0" y="0" width="360" height="115" rx="14" fill="#091124"/>
+          <!-- 4 Stadium Floodlights -->
+          ${[55, 138, 222, 305].map((x, i) => {
+            const on = i < litLights;
+            return `
+              <line x1="${x}" y1="62" x2="${x}" y2="20" stroke="#475569" stroke-width="3"/>
+              <rect x="${x - 12}" y="14" width="24" height="8" rx="2" fill="${on ? '#fde047' : '#334155'}"/>
+              ${on ? `<polygon points="${x - 10},22 ${x + 10},22 ${x + 34},95 ${x - 34},95" fill="#fde047" opacity="0.14"/>` : ''}
+            `;
+          }).join("")}
+          <!-- Athletics Track & Field -->
+          <ellipse cx="180" cy="88" rx="150" ry="22" fill="#be123c" opacity="${litLights > 0 ? 0.55 : 0.25}" stroke="#f43f5e" stroke-width="1.5"/>
+          <ellipse cx="180" cy="88" rx="112" ry="14" fill="#065f46" opacity="${litLights >= 2 ? 0.85 : 0.4}"/>
+          <!-- Festive Turkish Flags -->
+          <rect x="166" y="42" width="28" height="18" rx="2" fill="#e11d48"/>
+          <path d="M178 46.5a4.5 4.5 0 1 0 0 9 3.6 3.6 0 1 1 0-9z" fill="#ffffff"/>
+          <circle cx="184" cy="51" r="1.6" fill="#ffffff"/>
+          <line x1="166" y1="42" x2="166" y2="74" stroke="#cbd5e1" stroke-width="2"/>
+          <!-- Victory Podium -->
+          <rect x="155" y="78" width="16" height="12" fill="#94a3b8"/>
+          <rect x="172" y="72" width="16" height="18" fill="#fbbf24"/>
+          <rect x="189" y="81" width="16" height="9" fill="#d97706"/>
+        </svg>
+      `;
+
+      stage.innerHTML = `
+        <p class="text-xs sm:text-sm text-slate-300 mb-3">${t("may19Intro")}</p>
+        <div class="p-3 rounded-2xl bg-slate-950/75 border border-slate-800 mb-4">
+          ${stadiumSvg}
+          <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 mt-2 px-1">
+            <span>🏟️ Stadium Lights: ${litLights} / 4</span>
+            <span>${mgState.step + 1} / 4</span>
+          </div>
+        </div>
+        <p class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-1.5">${t("may19Prompt")}</p>
+        <h4 class="text-base sm:text-lg font-bold text-white mb-4">${qObj.q}</h4>
+        <div class="grid grid-cols-1 gap-2.5 mb-4">
+          ${qObj.options.map((opt, idx) => {
+            const isRight = mgState.stepSolved && idx === qObj.answer;
+            const isWrong = mgState.wrongIdx === idx;
+            return `
+              <button onclick="may19Answer(${idx})" ${mgState.stepSolved ? "disabled" : ""} class="w-full text-left p-3.5 rounded-2xl border font-bold text-sm sm:text-base transition flex items-center gap-3 ${
+                isWrong ? 'animate-shake bg-rose-500/15 border-rose-500/60 text-rose-200' :
+                isRight ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' :
+                'bg-slate-800/80 hover:bg-slate-800 border-slate-700 hover:border-rose-400/60 text-slate-100'
+              }">
+                <span class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center shrink-0">${letters[idx]}</span>
+                <span>${opt}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+        ${mgState.wrongIdx !== null ? `<div class="p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 text-xs sm:text-sm text-amber-200 mb-3">💡 ${t("wrongTitle")}</div>` : ''}
+        ${mgState.stepSolved ? `
+          <div class="flex justify-end">
+            <button onclick="${isLast ? "finishMiniGameAndShowFact('may19')" : "may19NextStep()"}" class="px-5 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 shadow-lg transition active:scale-95">
+              ${isLast ? t("btnUnlockFact") : `${t("btnNext")} →`}
+            </button>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function may19Answer(idx) {
+      const qObj = MAY19_QUESTIONS[mgState.step];
+      const qKey = `may19-${mgState.step}`;
+      if (idx === qObj.answer) {
+        SFX.correct();
+        recordAttempt(qKey, true);
+        mgState.stepSolved = true;
+        mgState.wrongIdx = null;
+      } else {
+        SFX.wrong();
+        recordAttempt(qKey, false);
+        mgState.wrongIdx = idx;
+      }
+      renderMiniGameModal();
+    }
+
+    function may19NextStep() {
+      SFX.click();
+      mgState.step++;
+      mgState.stepSolved = false;
+      mgState.wrongIdx = null;
+      renderMiniGameModal();
+    }
+
+    /* -----------------------------------------------------------------------
+     * 10. HIDDEN CULTURAL FACT MODAL & MAP ILLUMINATION
+     * --------------------------------------------------------------------- */
+    function openFactModal(destId, isNew) {
+      const dest = DESTINATIONS.find(d => d.id === destId);
+      if (!dest) return;
+      state.activeDestId = destId;
+      state.pendingUnlockId = isNew ? destId : null;
+      if (isNew) SFX.fact();
+
+      document.getElementById("fact-badge").textContent = t("factBadge");
+      document.getElementById("fact-icon").innerHTML = renderHtmlIcon(dest.id, "w-10 h-10");
+      document.getElementById("fact-title").textContent = dest.name[state.lang];
+      document.getElementById("fact-country").textContent = dest.country[state.lang];
+      document.getElementById("fact-body").textContent = dest.fact[state.lang];
+      document.getElementById("fact-header-bg").style.background = `linear-gradient(180deg, ${dest.color}33 0%, #0f172a 100%)`;
+
+      const primaryBtn = document.getElementById("btn-fact-primary");
+      const replayBtn = document.getElementById("btn-fact-replay");
+      if (isNew) {
+        primaryBtn.textContent = t("btnLightRegion");
+        replayBtn.classList.add("hidden");
+      } else {
+        primaryBtn.textContent = t("btnBackMap");
+        replayBtn.textContent = t("btnReplay");
+        replayBtn.classList.remove("hidden");
+      }
+      document.getElementById("fact-modal").classList.remove("hidden");
+    }
+
+    function confirmLightUpRegion() {
+      document.getElementById("fact-modal").classList.add("hidden");
+
+      if (state.pendingUnlockId) {
+        const destId = state.pendingUnlockId;
+        state.pendingUnlockId = null;
+        const alreadyDone = state.completedIds.has(destId);
+        state.completedIds.add(destId);
+        saveState();
+        renderAll();
+
+        document.getElementById("map-section").scrollIntoView({ behavior: "smooth", block: "center" });
+
+        const dest = DESTINATIONS.find(d => d.id === destId);
+        setTimeout(() => {
+          SFX.illuminate();
+          if (dest) triggerMapUnlockRipple(dest);
+        }, 350);
+
+        if (!alreadyDone && state.completedIds.size === DESTINATIONS.length && !state.finaleAutoShown) {
+          state.finaleAutoShown = true;
+          saveState();
+          setTimeout(() => {
+            resetMapZoom();
+            SFX.finale();
+            spawnFinaleFireworks();
+          }, 950);
+          setTimeout(() => openFinaleModal(), 2300);
+        }
+      } else {
+        SFX.click();
+      }
+    }
+
+    function replayChallengeFromFact() {
+      SFX.click();
+      document.getElementById("fact-modal").classList.add("hidden");
+      startChallenge(state.activeDestId);
+    }
+
+    /* -----------------------------------------------------------------------
+     * 11. GRAND FINALE & CONTROLS
+     * --------------------------------------------------------------------- */
+    function openFinaleModal() {
+      const acc = getAccuracy() ?? 100;
+      document.getElementById("finale-quote").textContent = t("finaleQuote");
+      document.getElementById("finale-desc").textContent = t("finaleDesc");
+      document.getElementById("finale-stat-1").textContent = t("finaleStat1");
+      document.getElementById("finale-acc-val").textContent = `${acc}%`;
+      document.getElementById("finale-stat-2").textContent = t("finaleStat2");
+      document.getElementById("finale-rank-val").textContent = getRankLabel();
+      document.getElementById("finale-stat-3").textContent = t("finaleStat3");
+      document.getElementById("finale-vault-title").textContent = t("finaleVault");
+      document.getElementById("btn-finale-review").textContent = t("btnFinaleReview");
+      document.getElementById("btn-finale-replay").textContent = t("btnFinaleReplay");
+
+      document.getElementById("finale-facts-list").innerHTML = DESTINATIONS.map(d => `
+        <div class="p-3.5 rounded-2xl bg-slate-950/75 border border-slate-800 flex flex-col gap-1.5" style="border-left: 3px solid ${d.color};">
+          <div class="flex items-center gap-2">
+            ${renderHtmlIcon(d.id, "w-5 h-5 shrink-0")}
+            <span class="text-sm font-bold text-white">${d.name[state.lang]}</span>
+            <span class="text-xs text-slate-400">• ${d.country[state.lang]}</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">${d.fact[state.lang]}</p>
+        </div>
+      `).join("");
+
+      document.getElementById("finale-modal").classList.remove("hidden");
+    }
+
+    function closeFinaleModal() {
+      SFX.click();
+      document.getElementById("finale-modal").classList.add("hidden");
+    }
+
+    function toggleSound() {
+      state.sound = !state.sound;
+      if (state.sound) SFX.click();
+      saveState();
+      renderAll();
+    }
+
+    function openResetModal() {
+      SFX.click();
+      document.getElementById("reset-modal").classList.remove("hidden");
+    }
+
+    function closeResetModal() {
+      SFX.click();
+      document.getElementById("reset-modal").classList.add("hidden");
+    }
+
+    function confirmReset() {
+      SFX.click();
+      state.completedIds.clear();
+      state.answeredQuestions = {};
+      state.activeDestId = null;
+      state.pendingUnlockId = null;
+      state.finaleAutoShown = false;
+      saveState();
+
+      ["reset-modal", "finale-modal", "challenge-modal", "fact-modal"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
       });
+      resetMapZoom();
+      renderAll();
+    }
 
-    requestAnimationFrame(animate);
+    /* -----------------------------------------------------------------------
+     * 12. BOOTSTRAP
+     * --------------------------------------------------------------------- */
+    window.addEventListener("resize", resizeFxCanvas);
+    window.onload = function () {
+      loadState();
+      resizeFxCanvas();
+      renderAll();
+      initWorldMap();
+    };
   </script>
 </body>
 </html>
